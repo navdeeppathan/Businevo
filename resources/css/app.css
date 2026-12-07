@@ -1,0 +1,129 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --teal-primary: #0F766E;
+  --teal-secondary: #14B8A6;
+  --teal-sidebar: #073B3A;
+  --teal-active: #0D9488;
+  --teal-light: #CCFBF1;
+  --bg-page: #F4F8F8;
+  --bg-card: #FFFFFF;
+  --border-default: #E2E8F0;
+  --text-heading: #163A3A;
+  --text-body: #526568;
+  --text-muted: #94A3A8;
+
+  /* Mapped Legacy Token Aliases */
+  --navy: var(--text-heading);
+  --green: var(--teal-secondary);
+  --g6: var(--teal-primary);
+  --g7: var(--teal-active);
+  --tint: var(--teal-light);
+  --cool: var(--bg-page);
+  --ink: var(--text-body);
+  --muted: var(--text-muted);
+  --border: var(--border-default);
+  --rc: 8px;
+  --rk: 16px;
+  --rp: 24px;
+}
+
+@layer base {
+  body {
+    background-color: var(--bg-page);
+    color: var(--text-body);
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    color: var(--text-heading);
+  }
+
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="number"],
+  input[type="date"],
+  input[type="datetime-local"],
+  select,
+  textarea {
+    border-color: var(--border-default);
+    color: var(--text-heading);
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  input[type="text"]:focus,
+  input[type="email"]:focus,
+  input[type="password"]:focus,
+  input[type="number"]:focus,
+  input[type="date"]:focus,
+  input[type="datetime-local"]:focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: var(--teal-primary);
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--teal-primary);
+  }
+}
+
+@layer components {
+  .eghead {
+    background: rgb(255 255 255 / 0.92);
+    backdrop-filter: saturate(180%) blur(14px);
+    border-bottom: 1px solid var(--border-default);
+  }
+  .btn-eg {
+    @apply inline-flex items-center justify-center gap-2 font-mono text-[15px] font-medium px-6 py-3 rounded-[8px] border-2 border-transparent transition-all duration-150 cursor-pointer;
+  }
+  .btn-eg-sm {
+    @apply inline-flex items-center justify-center gap-2 font-mono text-[14px] font-medium px-5 py-2.5 rounded-[8px] border-2 border-transparent transition-all duration-150 cursor-pointer;
+  }
+  .btn-eg-primary {
+    background-color: var(--teal-primary);
+    color: #ffffff;
+  }
+  .btn-eg-primary:hover {
+    background-color: var(--teal-active);
+  }
+  .btn-eg-outline {
+    border-color: var(--teal-primary);
+    color: var(--teal-primary);
+    background-color: #ffffff;
+  }
+  .btn-eg-outline:hover {
+    background-color: #F0FDFA;
+  }
+  .eyebrow {
+    font-family: "Azeret Mono", ui-monospace, Menlo, monospace;
+    color: var(--teal-primary);
+    @apply text-xs uppercase tracking-[0.12em] font-semibold;
+  }
+  .btn-teal-primary {
+    background-color: var(--teal-primary);
+    color: #ffffff;
+    @apply transition-colors duration-150;
+  }
+  .btn-teal-primary:hover {
+    background-color: var(--teal-active);
+  }
+  .btn-teal-outline {
+    border: 1px solid var(--teal-primary);
+    color: var(--teal-primary);
+    background-color: #ffffff;
+    @apply transition-colors duration-150;
+  }
+  .btn-teal-outline:hover {
+    background-color: #F0FDFA;
+  }
+  .teal-card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-default);
+    @apply rounded-[12px] shadow-sm;
+  }
+}
