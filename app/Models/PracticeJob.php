@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTenant;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PracticeJob extends Model
 {
+    use BelongsToTenant;
+
     public const PHASES = [
         'help_needed' => 'Help needed',
         'to_do' => 'To do',
@@ -19,6 +23,7 @@ class PracticeJob extends Model
     ];
 
     protected $fillable = [
+        'tenant_id',
         'client_id',
         'workflow_id',
         'assigned_to',

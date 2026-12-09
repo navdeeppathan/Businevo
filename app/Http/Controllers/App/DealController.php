@@ -58,7 +58,7 @@ class DealController extends Controller
             'openCount' => $openDeals->count(),
             'openAnnualSum' => $openDeals->sum('annual_value'),
             'clients' => Client::orderBy('company_name')->get(),
-            'users' => User::where('is_active', true)->orderBy('name')->get(),
+            'users' => User::where('tenant_id', auth()->user()->tenant_id)->where('is_active', true)->orderBy('name')->get(),
         ]);
     }
 

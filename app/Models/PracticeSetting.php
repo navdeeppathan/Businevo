@@ -2,12 +2,17 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTenant;
 use App\Support\BusinevoCatalog;
+use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Model;
 
 class PracticeSetting extends Model
 {
+    use BelongsToTenant;
+
     protected $fillable = [
+        'tenant_id',
         'practice_name',
         'business_type',
         'vat_registered',
@@ -49,11 +54,33 @@ class PracticeSetting extends Model
 
     public static function current(): self
     {
-        return static::first() ?? static::create([
-            'practice_name' => 'Bisnoi Practice',
+        $tenantId = TenantContext::id();
+
+        if ($tenantId) {
+            return static::where('tenant_id', $tenantId)->first() ?? static::create([
+                'tenant_id' => $tenantId,
+                'practice_name' => Tenant::find($tenantId)?->name ?? 'Businevo Practice',
+                'business_type' => 'Limited Company',
+                'gradient_from' => '#172B4D',
+                'gradient_to' => '#0F8B8D',
+                'gradient_deg' => 135,
+                'emojis' => ['👋', '🙌', '💪'],
+                'core_values' => [
+                    'Calm, proactive communication',
+                    'Zero missed statutory deadlines',
+                    'Transparent fixed-fee value',
+                ],
+                'trial_starts_at' => now(),
+                'trial_ends_at' => now()->addDays(28),
+                'module_defaults' => array_fill_keys(array_keys(BusinevoCatalog::MODULES), true),
+            ]);
+        }
+
+        return static::withoutGlobalScope('tenant')->first() ?? static::create([
+            'practice_name' => 'Businevo Practice',
             'business_type' => 'Limited Company',
-            'gradient_from' => '#073B3A',
-            'gradient_to' => '#0F766E',
+            'gradient_from' => '#172B4D',
+            'gradient_to' => '#0F8B8D',
             'gradient_deg' => 135,
             'emojis' => ['👋', '🙌', '💪'],
             'core_values' => [

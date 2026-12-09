@@ -76,16 +76,33 @@ class CompaniesHouseService
 
     public function getCompanyProfile(string $companyNumber): ?array
     {
+        $companyNumber = strtoupper(trim($companyNumber));
         $apiKey = config('services.companies_house.key');
 
         if (! empty($apiKey)) {
             $baseUrl = rtrim((string) config('services.companies_house.base_url'), '/');
-            $profileRes = Http::withBasicAuth($apiKey, '')->timeout(10)->get("{$baseUrl}/company/{$companyNumber}");
+
+            try {
+                $profileRes = Http::withBasicAuth($apiKey, '')->timeout(10)->get("{$baseUrl}/company/{$companyNumber}");
+            } catch (\Throwable $e) {
+                return ['error' => 'Unable to reach UK Companies House API. Please try again.', 'status_code' => 503];
+            }
+
+            if ($profileRes->status() === 429) {
+                return ['error' => 'Companies House API rate limit reached. Please wait a moment and retry.', 'status_code' => 429];
+            }
+            if ($profileRes->status() === 401) {
+                return ['error' => 'Invalid Companies House API credentials configured on server.', 'status_code' => 401];
+            }
+            if ($profileRes->status() === 404) {
+                return null;
+            }
 
             if ($profileRes->successful()) {
                 $profile = $profileRes->json();
                 $officersRes = Http::withBasicAuth($apiKey, '')->timeout(10)->get("{$baseUrl}/company/{$companyNumber}/officers");
                 $pscRes = Http::withBasicAuth($apiKey, '')->timeout(10)->get("{$baseUrl}/company/{$companyNumber}/persons-with-significant-control");
+                $filingRes = Http::withBasicAuth($apiKey, '')->timeout(10)->get("{$baseUrl}/company/{$companyNumber}/filing-history", ['items_per_page' => 15]);
 
                 $addr = $profile['registered_office_address'] ?? [];
                 $addressLines = array_values(array_filter([
@@ -107,9 +124,8 @@ class CompaniesHouseService
                     ->map(fn ($o) => [
                         'name' => $o['name'] ?? '',
                         'role' => $o['officer_role'] ?? 'director',
-                        'appointed_on' => ! empty($o['appointed_on'])
-                            ? date('j F Y', strtotime($o['appointed_on']))
-                            : '',
+                        'appointed_on' => $o['appointed_on'] ?? '',
+                        'nationality' => $o['nationality'] ?? '',
                     ])->values()->all();
 
                 $pscs = collect($pscRes->successful() ? $pscRes->json('items', []) : [])
@@ -119,27 +135,60 @@ class CompaniesHouseService
                         'natures_of_control' => $p['natures_of_control'] ?? [],
                     ])->values()->all();
 
+                $filings = collect($filingRes->successful() ? $filingRes->json('items', []) : [])
+                    ->take(12)
+                    ->map(fn ($f) => [
+                        'date' => $f['date'] ?? '',
+                        'category' => $f['category'] ?? '',
+                        'type' => $f['type'] ?? '',
+                        'description' => $f['description'] ?? '',
+                    ])->values()->all();
+
+                $previousNames = collect($profile['previous_company_names'] ?? [])
+                    ->map(fn ($p) => [
+                        'name' => $p['name'] ?? '',
+                        'effective_from' => $p['effective_from'] ?? '',
+                        'ceased_on' => $p['ceased_on'] ?? '',
+                    ])->values()->all();
+
                 $ard = $profile['accounts']['accounting_reference_date'] ?? [];
-                $csDate = $profile['confirmation_statement']['next_made_up_to'] ?? null;
+                $nextAccountsDue = $profile['accounts']['next_due'] ?? ($profile['accounts']['next_accounts']['due_on'] ?? null);
+                $lastMadeUpTo = $profile['accounts']['last_accounts']['made_up_to'] ?? null;
+                $csMadeUpTo = $profile['confirmation_statement']['next_made_up_to'] ?? null;
+                $csNextDue = $profile['confirmation_statement']['next_due'] ?? null;
+
+                $rawType = strtolower((string) ($profile['type'] ?? 'ltd'));
+                $businessType = match (true) {
+                    str_contains($rawType, 'llp') => 'Limited Liability Partnership',
+                    str_contains($rawType, 'plc') => 'Public Limited Company',
+                    default => 'Limited Company',
+                };
 
                 return [
-                    'mode' => 'live',
+                    'mode' => 'companies_house_api',
                     'company_name' => $profile['company_name'] ?? '',
                     'company_number' => $profile['company_number'] ?? $companyNumber,
+                    'business_type' => $businessType,
                     'company_status' => $profile['company_status'] ?? 'active',
-                    'subtype' => str_contains(strtolower($profile['type'] ?? ''), 'guarantee')
-                        ? 'Limited by Guarantee'
-                        : 'Limited by Shares',
+                    'jurisdiction' => ucwords(str_replace('-', ' ', $profile['jurisdiction'] ?? 'england-wales')),
+                    'subtype' => str_contains($rawType, 'guarantee') ? 'Limited by Guarantee' : 'Limited by Shares',
                     'sic_codes' => $sicCodes,
                     'date_of_creation' => $profile['date_of_creation'] ?? '',
                     'address_lines' => $addressLines,
                     'address_single' => implode(', ', $addressLines),
+                    'postal_code' => $addr['postal_code'] ?? '',
                     'officers' => $officers,
                     'pscs' => $pscs,
+                    'previous_names' => $previousNames,
+                    'filing_history' => $filings,
+                    'accounts_next_due' => $nextAccountsDue,
+                    'accounts_last_made_up_to' => $lastMadeUpTo,
+                    'confirmation_next_made_up_to' => $csMadeUpTo,
+                    'confirmation_next_due' => $csNextDue,
                     'ard_month' => ! empty($ard['month']) ? date('M', mktime(0, 0, 0, (int) $ard['month'], 1)) : 'Jun',
                     'ard_day' => (int) ($ard['day'] ?? 30),
-                    'cs01_month' => $csDate ? date('M', strtotime($csDate)) : 'Jun',
-                    'cs01_day' => $csDate ? (int) date('j', strtotime($csDate)) : 18,
+                    'cs01_month' => $csMadeUpTo ? date('M', strtotime($csMadeUpTo)) : 'Jun',
+                    'cs01_day' => $csMadeUpTo ? (int) date('j', strtotime($csMadeUpTo)) : 18,
                 ];
             }
         }
@@ -153,14 +202,25 @@ class CompaniesHouseService
             'mode' => 'demo',
             'company_name' => $demo['title'],
             'company_number' => $demo['company_number'],
+            'business_type' => 'Limited Company',
             'company_status' => $demo['company_status'],
+            'jurisdiction' => 'England & Wales',
             'subtype' => 'Limited by Shares',
             'sic_codes' => $demo['sic_codes'],
             'date_of_creation' => $demo['date_of_creation'],
             'address_lines' => $demo['address_lines'],
             'address_single' => implode(', ', $demo['address_lines']),
+            'postal_code' => end($demo['address_lines']) ?: '',
             'officers' => $demo['officers'],
             'pscs' => $demo['pscs'],
+            'previous_names' => [],
+            'filing_history' => [
+                ['date' => $demo['date_of_creation'], 'category' => 'incorporation', 'type' => 'NEWINC', 'description' => 'Incorporation'],
+            ],
+            'accounts_next_due' => date('Y-m-d', strtotime('+9 months')),
+            'accounts_last_made_up_to' => null,
+            'confirmation_next_made_up_to' => date('Y-m-d', strtotime('+12 months')),
+            'confirmation_next_due' => date('Y-m-d', strtotime('+12 months +14 days')),
             'ard_month' => $demo['ard_month'],
             'ard_day' => $demo['ard_day'],
             'cs01_month' => $demo['cs01_month'],

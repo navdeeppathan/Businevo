@@ -12,8 +12,6 @@
     viewsOpen: false,
     filtersOpen: false,
     columnsOpen: false,
-    newClientModal: false,
-    newClientType: 'Limited Company',
     cols: { id: true, type: true, manager: true, ard: true, title: true, first: true, middle: true, surname: true, email: true, mobile: true, related: true, fees: true }
 }" class="space-y-4">
 
@@ -37,9 +35,9 @@
 
         {{-- Right Action Buttons --}}
         <div class="flex flex-wrap items-center gap-2 text-xs relative">
-            <button @click="newClientModal = true" class="px-3.5 py-2 rounded-[6px] bg-[#0F766E] hover:bg-[#0D9488] text-white font-semibold">
-                <i class="fa-solid fa-plus mr-1"></i> New client
-            </button>
+            <a href="{{ route('app.clients.create') }}" class="px-3.5 py-2 rounded-[6px] bg-[#0F8B8D] hover:bg-[#0c7476] text-white font-semibold inline-flex items-center gap-1.5 transition-colors">
+                <i class="fa-solid fa-plus"></i> New client
+            </a>
             <a href="{{ route('app.communications.index') }}" class="px-3 py-2 rounded-[6px] bg-white border border-[#0F766E] text-[#0F766E] font-medium inline-flex items-center gap-1.5">
                 <i class="fa-regular fa-comment-dots"></i> Message <i class="fa-solid fa-chevron-down text-[9px]"></i>
             </a>
@@ -139,6 +137,7 @@
                     <th class="p-3" x-show="cols.mobile">Mobile number</th>
                     <th class="p-3" x-show="cols.related">Related clients</th>
                     <th class="p-3 text-right" x-show="cols.fees">Total annual fee</th>
+                    <th class="p-3 text-right">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-[#E2E8F0]">
@@ -171,6 +170,22 @@
                         <td class="p-3 text-[#526568]" x-show="cols.mobile">{{ $c->contact_phone ?: '—' }}</td>
                         <td class="p-3 text-[#526568]" x-show="cols.related">{{ count($c->related_individuals ?? []) ?: '—' }}</td>
                         <td class="p-3 text-right font-appMono font-semibold text-[#163A3A]" x-show="cols.fees">&pound;{{ number_format($c->total_annual_fee, 0) }}</td>
+                        <td class="p-3 text-right">
+                            <div class="inline-flex items-center gap-1.5">
+                                <a href="{{ route('app.clients.hub', ['client' => $c->id, 'section' => 'overview']) }}"
+                                   class="px-2.5 py-1 rounded-[6px] border border-[#E2E8F0] text-[#172B4D] hover:border-[#0F8B8D] hover:text-[#0F8B8D] font-semibold" title="Open Client Hub">
+                                    Hub
+                                </a>
+                                <form method="POST" action="{{ route('app.clients.destroy', $c) }}" class="inline"
+                                      onsubmit="return confirm('Delete {{ addslashes($c->company_name) }} and all its records? This cannot be undone.')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="px-2.5 py-1 rounded-[6px] border border-red-200 text-red-600 hover:bg-red-50 transition-colors" title="Delete Client">
+                                        <i class="fa-regular fa-trash-can"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
                     </tr>
                 @endforeach
             </tbody>
@@ -178,32 +193,5 @@
     </div>
 
     <div>{{ $clients->links() }}</div>
-
-    {{-- Exact "Create new client" Modal (Screenshot 7) --}}
-    <div x-show="newClientModal" class="fixed inset-0 z-50 bg-[#073B3A]/45 flex items-center justify-center p-4" style="display: none;">
-        <div @click.outside="newClientModal = false" class="bg-white rounded-[16px] shadow-2xl w-full max-w-md p-6 space-y-5">
-            <div class="flex items-center justify-between">
-                <h2 class="text-xl font-bold text-[#163A3A]">Create new client</h2>
-                <button @click="newClientModal = false" class="text-[#94A3A8] hover:text-[#163A3A] text-xl">&times;</button>
-            </div>
-            <div>
-                <label class="block text-xs font-medium text-[#526568] mb-1.5">New client type:</label>
-                <select x-model="newClientType" class="w-full px-3.5 py-2.5 rounded-[8px] border border-[#E2E8F0] bg-white text-sm">
-                    <option>Limited Company</option>
-                    <option>Limited Liability Partnership</option>
-                    <option>Sole Trader</option>
-                    <option>Partnership</option>
-                    <option>Landlord</option>
-                    <option>Individual</option>
-                </select>
-            </div>
-            <div class="text-center pt-1">
-                <a :href="'{{ route('app.clients.create') }}?type=' + encodeURIComponent(newClientType)"
-                   class="inline-flex items-center gap-1.5 px-5 py-2 rounded-[8px] border border-[#0F766E] text-[#0F766E] hover:bg-[#CCFBF1]/50 font-semibold text-xs">
-                    next &rarr;
-                </a>
-            </div>
-        </div>
-    </div>
 </div>
 @endsection

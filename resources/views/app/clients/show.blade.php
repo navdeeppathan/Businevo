@@ -56,6 +56,7 @@
         [
             'label' => 'Work',
             'items' => [
+                ['key' => 'engagements', 'label' => 'Service Engagements', 'icon' => 'fa-solid fa-briefcase'],
                 ['key' => 'jobs', 'label' => 'Jobs', 'icon' => 'fa-regular fa-calendar-check'],
                 ['key' => 'checklists', 'label' => 'Tailored checklists', 'icon' => 'fa-solid fa-list-check'],
                 ['key' => 'time-tracking', 'label' => 'Time tracking', 'icon' => 'fa-regular fa-clock'],
@@ -87,11 +88,7 @@
 @section('content')
 <div x-data="{
     section: '{{ $activeSection ?? 'overview' }}',
-    hubStep: 10,
-    steps: [
-        'General info', 'Contact info', 'Related individuals & contacts', 'Related businesses',
-        'Services & pricing', 'Service details', 'Catch-up fees', 'External systems', 'Terms', 'Summary'
-    ],
+    editingOverview: false,
     openAnnual: false,
     openQuarterly: false,
     openMonthly: false,
@@ -132,37 +129,27 @@
     <div class="flex-1 min-w-0 flex flex-col justify-between">
         <div class="p-4 sm:p-6 space-y-5">
 
-            {{-- SECTION: Client info (10-Step Stepper + 3-Column Summary) --}}
+            {{-- SECTION: Client info (Clean Overview Summary + Single-Page Edit) --}}
             <div x-show="section === 'overview'" class="space-y-5">
-                {{-- 10-Step Horizontal Stepper Bar --}}
-                <div class="bg-white rounded-[12px] border border-[#E2E8F0] px-4 py-4 shadow-sm overflow-x-auto">
-                    <div class="flex items-start justify-between min-w-[820px] gap-1">
-                        <template x-for="(label, idx) in steps" :key="idx">
-                            <div class="flex-1 flex items-center">
-                                <button type="button" @click="hubStep = idx + 1" class="flex flex-col items-center text-center w-full group">
-                                    <span :class="hubStep === (idx + 1)
-                                            ? 'bg-[#0F766E] text-white border-[#0F766E] ring-4 ring-[#CCFBF1]'
-                                            : (hubStep > (idx + 1) ? 'bg-[#CCFBF1]/60 text-[#0F766E] border-[#0F766E]' : 'bg-white text-[#94A3A8] border-[#E2E8F0] group-hover:border-[#0F766E]')"
-                                          class="w-7 h-7 rounded-full border-2 text-xs font-semibold flex items-center justify-center transition-all"
-                                          x-text="idx + 1"></span>
-                                    <span :class="hubStep === (idx + 1) ? 'text-[#163A3A] font-semibold' : 'text-[#94A3A8] group-hover:text-[#526568]'"
-                                          class="mt-1.5 text-[11px] leading-tight px-1" x-text="label"></span>
-                                </button>
-                                <div x-show="idx < steps.length - 1" class="h-[1px] flex-1 bg-[#E2E8F0] -mt-5"></div>
-                            </div>
-                        </template>
-                    </div>
-                </div>
-
-                {{-- STEP 10: 3-Column Overview Summary (Exact Hub Overview Layout) --}}
-                <div x-show="hubStep === 10" class="grid xl:grid-cols-12 gap-4 items-start text-xs">
+                {{-- 3-Column Overview Summary --}}
+                <div x-show="!editingOverview" class="grid xl:grid-cols-12 gap-4 items-start text-xs">
                     {{-- Left Column: General info Table Card --}}
                     <div class="xl:col-span-5 bg-white rounded-[12px] border border-[#E2E8F0] p-5 shadow-sm">
                         <div class="flex items-center justify-between mb-3">
                             <h3 class="text-[15px] font-bold text-[#163A3A]">General info</h3>
-                            <button type="button" @click="hubStep = 1" class="text-[11px] font-semibold text-[#0F766E] hover:text-[#0D9488] inline-flex items-center gap-1">
-                                <i class="fa-regular fa-pen-to-square"></i> Edit
-                            </button>
+                            <div class="flex items-center gap-3">
+                                @if($client->company_number)
+                                    <form method="POST" action="{{ route('app.clients.refresh-ch', $client) }}" class="inline">
+                                        @csrf
+                                        <button type="submit" class="text-[11px] font-semibold text-[#0F8B8D] hover:underline inline-flex items-center gap-1" title="Sync latest data from UK Companies House">
+                                            <i class="fa-solid fa-rotate"></i> Refresh CH
+                                        </button>
+                                    </form>
+                                @endif
+                                <button type="button" @click="editingOverview = true" class="text-[11px] font-semibold text-[#0F766E] hover:text-[#0D9488] inline-flex items-center gap-1">
+                                    <i class="fa-regular fa-pen-to-square"></i> Edit
+                                </button>
+                            </div>
                         </div>
 
                         <dl class="divide-y divide-[#E2E8F0] text-[12px]">
@@ -255,7 +242,7 @@
                         <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-5 shadow-sm space-y-3">
                             <div class="flex items-center justify-between">
                                 <h3 class="text-[15px] font-bold text-[#163A3A]">Fees</h3>
-                                <button type="button" @click="hubStep = 5" class="text-[11px] font-semibold text-[#0F766E] hover:underline">Manage</button>
+                                <button type="button" @click="section = 'engagements'" class="text-[11px] font-semibold text-[#0F766E] hover:underline">Manage</button>
                             </div>
 
                             <div class="grid sm:grid-cols-2 gap-3">
@@ -399,15 +386,15 @@
                     </div>
                 </div>
 
-                {{-- STEPS 1–9: Interactive Hub Edit Views --}}
-                <div x-show="hubStep < 10" class="bg-white rounded-[12px] border border-[#E2E8F0] p-6 shadow-sm space-y-5 text-xs" style="display: none;">
+                {{-- Single-Page Edit View --}}
+                <div x-show="editingOverview" class="bg-white rounded-[12px] border border-[#E2E8F0] p-6 shadow-sm space-y-5 text-xs" style="display: none;">
                     <div class="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
                         <div>
-                            <h3 class="text-base font-bold text-[#163A3A]" x-text="hubStep + '. ' + steps[hubStep - 1]"></h3>
+                            <h3 class="text-base font-bold text-[#163A3A]">Edit Client Details</h3>
                             <p class="text-[#526568]">Update client details for {{ $client->company_name }}.</p>
                         </div>
-                        <button type="button" @click="hubStep = 10" class="px-3.5 py-1.5 rounded-[8px] border border-[#E2E8F0] text-[#526568] hover:text-[#0F766E] font-semibold">
-                            Back to Summary
+                        <button type="button" @click="editingOverview = false" class="px-3.5 py-1.5 rounded-[8px] border border-[#E2E8F0] text-[#526568] hover:text-[#0F766E] font-semibold">
+                            Back to Overview
                         </button>
                     </div>
 
@@ -498,24 +485,8 @@
                             @endforeach
                         </div>
 
-                        {{-- Services Overview Table when step 5 or 6 --}}
-                        <div x-show="hubStep === 5 || hubStep === 6" class="pt-4 border-t border-[#E2E8F0] space-y-2" style="display: none;">
-                            <div class="font-bold text-[#163A3A]">Configured Services ({{ $clientServices->count() }})</div>
-                            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                                @forelse($clientServices as $svc)
-                                    <div class="p-3 rounded-[8px] border border-[#E2E8F0] bg-[#F4F8F8]">
-                                        <div class="font-semibold text-[#163A3A]">{{ $svc['name'] ?? 'Service' }}</div>
-                                        <div class="text-[11px] text-[#0F766E] font-appMono mt-0.5">&pound;{{ number_format((float)($svc['fee'] ?? 0), 0) }} ({{ $svc['period'] ?? 'annually' }})</div>
-                                        <div class="text-[11px] text-[#526568]">Due: {{ $svc['nextDue'] ?? '—' }}</div>
-                                    </div>
-                                @empty
-                                    <div class="text-[#94A3A8]">No active services configured on this client yet.</div>
-                                @endforelse
-                            </div>
-                        </div>
-
                         <div class="flex items-center justify-end gap-3 pt-2">
-                            <button type="button" @click="hubStep = 10" class="px-4 py-2 rounded-[8px] border border-[#E2E8F0] text-[#526568] font-semibold">Cancel</button>
+                            <button type="button" @click="editingOverview = false" class="px-4 py-2 rounded-[8px] border border-[#E2E8F0] text-[#526568] font-semibold">Cancel</button>
                             <button type="submit" class="px-5 py-2 rounded-[8px] bg-[#0F766E] hover:bg-[#0D9488] text-white font-semibold">Save Changes</button>
                         </div>
                     </form>
@@ -599,6 +570,134 @@
                             </div>
                         @empty
                             <p class="py-3 text-[#94A3A8]">No AML checks logged for {{ $client->company_name }} yet.</p>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
+
+            {{-- SECTION: Service Engagements (Select Dynamic Services, Activate, Checklist & Deadlines) --}}
+            <div x-show="section === 'engagements'" class="space-y-5 text-xs" style="display: none;">
+                <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-6 shadow-sm space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
+                        <div>
+                            <h2 class="text-base font-bold text-[#172B4D]">Engage Services for {{ $client->company_name }}</h2>
+                            <p class="text-[#64748B]">Select individual services from your firm's catalogue. Activating generates checklists, deadlines, and tasks.</p>
+                        </div>
+                        <a href="{{ route('app.services.index') }}" class="text-[#0F8B8D] font-semibold hover:underline">Manage Service Catalogue &rsaquo;</a>
+                    </div>
+
+                    @if($services->isEmpty())
+                        <div class="p-4 rounded-[8px] bg-[#F7F9FC] border border-[#E2E8F0] text-[#64748B]">
+                            No services defined yet. <a href="{{ route('app.services.create') }}" class="text-[#0F8B8D] font-semibold underline">Create a service template</a> first.
+                        </div>
+                    @else
+                        <form method="POST" action="{{ route('app.clients.engagements.store', $client) }}" class="space-y-4">
+                            @csrf
+                            <div class="space-y-2.5">
+                                @foreach($services as $svc)
+                                    <div class="p-3.5 rounded-[10px] border border-[#E2E8F0] bg-[#F7F9FC] grid sm:grid-cols-12 gap-3 items-center">
+                                        <label class="sm:col-span-5 flex items-center gap-2.5 cursor-pointer font-semibold text-[#172B4D]">
+                                            <input type="checkbox" name="service_ids[]" value="{{ $svc->id }}" class="accent-[#0F8B8D]">
+                                            <span>{{ $svc->name }} <span class="font-mono text-[10px] text-[#64748B]">({{ $svc->code ?: $svc->frequency }})</span></span>
+                                        </label>
+                                        <div class="sm:col-span-2">
+                                            <label class="block text-[10px] text-[#64748B]">Qty / Metric</label>
+                                            <input type="number" step="0.01" min="0" name="metrics[{{ $svc->id }}]" value="1" class="w-full px-2 py-1 rounded border border-[#E2E8F0] bg-white">
+                                        </div>
+                                        <div class="sm:col-span-3">
+                                            <label class="block text-[10px] text-[#64748B]">Negotiated Fee Override ({{ $svc->allow_client_override ? 'Allowed' : 'Locked' }})</label>
+                                            <input type="number" step="0.01" min="0" name="overrides[{{ $svc->id }}]" placeholder="Default: {{ $svc->base_price }}" @disabled(!$svc->allow_client_override) class="w-full px-2 py-1 rounded border border-[#E2E8F0] bg-white">
+                                        </div>
+                                        <div class="sm:col-span-2">
+                                            <label class="block text-[10px] text-[#64748B]">Discount %</label>
+                                            <input type="number" step="0.1" min="0" max="100" name="discounts[{{ $svc->id }}]" placeholder="0%" class="w-full px-2 py-1 rounded border border-[#E2E8F0] bg-white">
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                            <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+                                <div class="flex flex-wrap gap-4">
+                                    <label class="inline-flex items-center gap-1.5 font-medium text-[#172B4D]"><input type="checkbox" name="generate_proposal" value="1" checked class="accent-[#0F8B8D]"> Generate Proposal &amp; Engagement Letter</label>
+                                    <label class="inline-flex items-center gap-1.5 font-medium text-[#172B4D]"><input type="checkbox" name="activate_immediately" value="1" class="accent-[#0F8B8D]"> Activate immediately (auto-generate docs, deadlines &amp; tasks)</label>
+                                </div>
+                                <button type="submit" class="px-5 py-2 rounded-[8px] bg-[#0F8B8D] hover:bg-[#0c7476] text-white font-semibold">Create Engagement(s)</button>
+                            </div>
+                        </form>
+                    @endif
+                </div>
+
+                {{-- Existing Engagements --}}
+                <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-6 shadow-sm space-y-3">
+                    <h3 class="text-sm font-bold text-[#172B4D]">Client Service Engagements ({{ $client->engagements->count() }})</h3>
+                    @forelse($client->engagements as $eng)
+                        <div class="p-4 rounded-[10px] border border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <div class="font-bold text-[#172B4D]">{{ $eng->service_name }} <span class="font-mono text-[11px] text-[#64748B]">({{ $eng->reference }})</span></div>
+                                <div class="text-[#64748B] mt-0.5">Agreed: &pound;{{ number_format($eng->agreed_fee, 2) }} + Tax &middot; Total: &pound;{{ number_format($eng->total_fee, 2) }} ({{ ucfirst($eng->billing_frequency) }})</div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="px-2.5 py-0.5 rounded-full font-mono text-[10px] {{ $eng->status === 'active' ? 'bg-[#0F8B8D]/10 text-[#0F8B8D]' : 'bg-amber-50 text-amber-800' }}">{{ strtoupper($eng->status) }}</span>
+                                @if($eng->status !== 'active')
+                                    <form method="POST" action="{{ route('app.clients.engagements.activate', [$client, $eng]) }}">
+                                        @csrf
+                                        <button type="submit" class="px-3 py-1.5 rounded-[6px] bg-[#0F8B8D] text-white font-semibold">Activate Service</button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
+                    @empty
+                        <p class="text-[#64748B]">No engagements created for this client yet.</p>
+                    @endforelse
+                </div>
+
+                {{-- Generated Engagement Documents & Deadlines --}}
+                <div class="grid lg:grid-cols-2 gap-5">
+                    <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-5 shadow-sm space-y-3">
+                        <h3 class="text-sm font-bold text-[#172B4D]">Required Document Checklist ({{ $client->engagementDocuments->count() }})</h3>
+                        @forelse($client->engagementDocuments as $ed)
+                            <div class="p-3 rounded-[8px] border border-[#E2E8F0] space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-semibold text-[#172B4D]">{{ $ed->document_name }} <span class="text-[10px] text-[#64748B]">({{ $ed->requirement_type }})</span></span>
+                                    <span class="px-2 py-0.5 rounded-full font-mono text-[10px] {{ $ed->status === 'verified' ? 'bg-[#0F8B8D]/10 text-[#0F8B8D]' : 'bg-amber-50 text-amber-800' }}">{{ strtoupper($ed->status) }}</span>
+                                </div>
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <form method="POST" action="{{ route('app.clients.documents.upload', [$client, $ed]) }}" enctype="multipart/form-data" class="flex items-center gap-2">
+                                        @csrf
+                                        <input type="file" name="file" required class="text-[11px] w-44">
+                                        <button type="submit" class="px-2.5 py-1 rounded bg-[#172B4D] text-white font-semibold">Upload</button>
+                                    </form>
+                                    @if($ed->status === 'uploaded')
+                                        <form method="POST" action="{{ route('app.clients.documents.verify', [$client, $ed]) }}">
+                                            @csrf
+                                            <button type="submit" class="px-2.5 py-1 rounded bg-[#0F8B8D] text-white font-semibold">Verify</button>
+                                        </form>
+                                    @endif
+                                </div>
+                            </div>
+                        @empty
+                            <p class="text-[#64748B]">Activate an engagement to auto-generate required documents.</p>
+                        @endforelse
+                    </div>
+
+                    <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-5 shadow-sm space-y-3">
+                        <h3 class="text-sm font-bold text-[#172B4D]">Engagement Deadlines ({{ $client->engagementDeadlines->count() }})</h3>
+                        @forelse($client->engagementDeadlines as $dl)
+                            <div class="p-3 rounded-[8px] border border-[#E2E8F0] flex items-center justify-between gap-2">
+                                <div>
+                                    <div class="font-semibold text-[#172B4D]">{{ $dl->title }}</div>
+                                    <div class="text-[11px] text-[#64748B]">{{ \App\Models\ServiceDeadline::CATEGORIES[$dl->deadline_category] ?? $dl->deadline_category }} &middot; Due {{ $dl->effectiveDueDate()->format('d M Y') }}</div>
+                                </div>
+                                @if($dl->status !== 'completed')
+                                    <form method="POST" action="{{ route('app.clients.deadlines.complete', [$client, $dl]) }}">
+                                        @csrf
+                                        <button type="submit" class="px-2.5 py-1 rounded bg-[#0F8B8D] text-white font-semibold">Complete</button>
+                                    </form>
+                                @else
+                                    <span class="px-2 py-0.5 rounded-full bg-[#0F8B8D]/10 text-[#0F8B8D] font-mono text-[10px]">COMPLETED</span>
+                                @endif
+                            </div>
+                        @empty
+                            <p class="text-[#64748B]">Activate an engagement to auto-generate statutory &amp; internal deadlines.</p>
                         @endforelse
                     </div>
                 </div>
@@ -740,7 +839,7 @@
                         <div class="font-semibold text-[#163A3A]">Companies House E-Reminders</div>
                         <div class="text-[#526568]">Status: {{ $client->e_reminders ? 'Subscribed' : 'Not subscribed' }}</div>
                     </div>
-                    <button type="button" @click="section = 'overview'; hubStep = 1" class="px-3.5 py-1.5 rounded-[8px] border border-[#0F766E] text-[#0F766E] font-semibold">Update in General Info</button>
+                    <button type="button" @click="section = 'overview'; editingOverview = true" class="px-3.5 py-1.5 rounded-[8px] border border-[#0F766E] text-[#0F766E] font-semibold">Update in General Info</button>
                 </div>
             </div>
 
@@ -802,19 +901,17 @@
 
         {{-- Bottom Sticky Footer inside Client Hub Overview --}}
         <div x-show="section === 'overview'" class="sticky bottom-0 z-20 bg-white border-t border-[#E2E8F0] px-6 py-3 flex items-center justify-between text-xs">
-            <div>
-                <button type="button" x-show="hubStep > 1" @click="hubStep--" class="px-4 py-1.5 rounded-[8px] border border-[#E2E8F0] text-[#526568] hover:border-[#0F766E] hover:text-[#0F766E] font-medium inline-flex items-center gap-1.5 transition-colors">
-                    <i class="fa-solid fa-chevron-left text-[10px]"></i>
-                    <span>Back: <span x-text="steps[hubStep - 2] || ''"></span></span>
-                </button>
+            <div class="text-[#64748B]">
+                @if($client->ch_last_synced_at)
+                    Companies House synced {{ $client->ch_last_synced_at->diffForHumans() }}
+                @endif
             </div>
             <div class="flex items-center gap-2">
-                <a href="{{ route('public.portal.qr', $client->portal_qr_token) }}" target="_blank" class="px-3.5 py-1.5 rounded-[8px] border border-[#0F766E] text-[#0F766E] hover:bg-[#CCFBF1]/40 font-semibold transition-colors">
+                <a href="{{ route('public.portal.qr', $client->portal_qr_token) }}" target="_blank" class="px-3.5 py-1.5 rounded-[8px] border border-[#0F8B8D] text-[#0F8B8D] hover:bg-[#0F8B8D]/5 font-semibold transition-colors">
                     Open Client Portal
                 </a>
-                <button type="button" x-show="hubStep < 10" @click="hubStep++" class="px-4 py-1.5 rounded-[8px] bg-[#0F766E] hover:bg-[#0D9488] text-white font-semibold inline-flex items-center gap-1.5 transition-colors" style="display: none;">
-                    <span>Next: <span x-text="steps[hubStep] || ''"></span></span>
-                    <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                <button type="button" x-show="!editingOverview" @click="editingOverview = true" class="px-4 py-1.5 rounded-[8px] bg-[#0F8B8D] hover:bg-[#0c7476] text-white font-semibold inline-flex items-center gap-1.5 transition-colors">
+                    <i class="fa-regular fa-pen-to-square"></i> Edit Client Details
                 </button>
             </div>
         </div>

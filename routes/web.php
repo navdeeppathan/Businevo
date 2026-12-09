@@ -1,14 +1,18 @@
 <?php
 
 use App\Http\Controllers\App\ClientController;
+use App\Http\Controllers\App\ClientEngagementController;
 use App\Http\Controllers\App\CommunicationAndPortalController;
 use App\Http\Controllers\App\CompaniesHouseController;
+use App\Http\Controllers\App\CompanyProfileController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\DealController;
 use App\Http\Controllers\App\FinanceAndComplianceController;
 use App\Http\Controllers\App\HomeController;
 use App\Http\Controllers\App\JobController;
+use App\Http\Controllers\App\PracticeInsightsController;
 use App\Http\Controllers\App\ProposalController;
+use App\Http\Controllers\App\ServiceController;
 use App\Http\Controllers\App\SettingsController;
 use App\Http\Controllers\App\TimeLogController;
 use App\Http\Controllers\AuthController;
@@ -74,6 +78,21 @@ Route::middleware('auth')->prefix('app')->name('app.')->group(function () {
     Route::post('/dashboard/countdown', [DashboardController::class, 'updateCountdown'])->name('dashboard.countdown');
     Route::post('/dashboard/notes', [DashboardController::class, 'addQuickNote'])->name('dashboard.notes');
 
+    Route::get('/company-profile', [CompanyProfileController::class, 'edit'])->name('company-profile.edit');
+    Route::put('/company-profile', [CompanyProfileController::class, 'update'])->name('company-profile.update');
+
+    Route::get('/services', [ServiceController::class, 'index'])->name('services.index');
+    Route::get('/services/create', [ServiceController::class, 'create'])->name('services.create');
+    Route::post('/services', [ServiceController::class, 'store'])->name('services.store');
+    Route::get('/services/{service}/edit', [ServiceController::class, 'edit'])->name('services.edit');
+    Route::put('/services/{service}', [ServiceController::class, 'update'])->name('services.update');
+    Route::delete('/services/{service}', [ServiceController::class, 'destroy'])->name('services.destroy');
+    Route::post('/services/{service}/calculate', [ServiceController::class, 'calculatePreview'])->name('services.calculate');
+
+    Route::get('/deadlines', [PracticeInsightsController::class, 'deadlines'])->name('deadlines.index');
+    Route::get('/reports', [PracticeInsightsController::class, 'reports'])->name('reports.index');
+    Route::post('/notifications/read', [PracticeInsightsController::class, 'markNotificationsRead'])->name('notifications.read');
+
     Route::middleware('module:clients')->group(function () {
         Route::get('/clients', [ClientController::class, 'index'])->name('clients.index');
         Route::get('/clients/all', [ClientController::class, 'index'])->name('clients.all');
@@ -82,6 +101,13 @@ Route::middleware('auth')->prefix('app')->name('app.')->group(function () {
         Route::post('/clients', [ClientController::class, 'store'])->name('clients.store');
         Route::get('/companies-house/search', [CompaniesHouseController::class, 'search'])->name('ch.search');
         Route::get('/companies-house/company/{companyNumber}', [CompaniesHouseController::class, 'show'])->name('ch.show');
+        Route::post('/clients/{client}/refresh-ch', [ClientController::class, 'refreshFromCompaniesHouse'])->name('clients.refresh-ch');
+        Route::post('/clients/{client}/engagements', [ClientEngagementController::class, 'store'])->name('clients.engagements.store');
+        Route::post('/clients/{client}/engagements/{engagement}/activate', [ClientEngagementController::class, 'activate'])->name('clients.engagements.activate');
+        Route::post('/clients/{client}/documents/{document}/upload', [ClientEngagementController::class, 'uploadDocument'])->name('clients.documents.upload');
+        Route::post('/clients/{client}/documents/{document}/verify', [ClientEngagementController::class, 'verifyDocument'])->name('clients.documents.verify');
+        Route::post('/clients/{client}/deadlines/{deadline}/extend', [ClientEngagementController::class, 'extendDeadline'])->name('clients.deadlines.extend');
+        Route::post('/clients/{client}/deadlines/{deadline}/complete', [ClientEngagementController::class, 'completeDeadline'])->name('clients.deadlines.complete');
         Route::get('/clients/hub/{client}/{section?}', [ClientController::class, 'show'])->name('clients.hub');
         Route::get('/clients/{client}', [ClientController::class, 'show'])->name('clients.show');
         Route::put('/clients/{client}', [ClientController::class, 'update'])->name('clients.update');

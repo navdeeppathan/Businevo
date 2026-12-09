@@ -19,10 +19,12 @@ use App\Models\PracticeJob;
 use App\Models\PracticeSetting;
 use App\Models\Proposal;
 use App\Models\Service;
+use App\Models\Tenant;
 use App\Models\TimeLog;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Support\BusinevoCatalog;
+use App\Support\TenantContext;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
@@ -30,7 +32,11 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        $tenant = Tenant::first();
+        TenantContext::set($tenant?->id);
+
         if (PracticeSetting::exists()) {
+            TenantContext::clear();
             return;
         }
 
@@ -78,6 +84,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $owner = User::create([
+            'tenant_id' => $tenant?->id,
             'name' => 'Navdeep Bisnoi',
             'email' => 'admin@bisnoiapp.test',
             'password' => Hash::make('password'),
@@ -90,6 +97,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $sarah = User::create([
+            'tenant_id' => $tenant?->id,
             'name' => 'Sarah Jenkins',
             'email' => 'sarah@bisnoiapp.test',
             'password' => Hash::make('password'),
@@ -102,6 +110,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $oliver = User::create([
+            'tenant_id' => $tenant?->id,
             'name' => 'Oliver Grant',
             'email' => 'oliver@bisnoiapp.test',
             'password' => Hash::make('password'),
@@ -511,5 +520,7 @@ class DatabaseSeeder extends Seeder
                 'last_synced_at' => in_array($item['key'], ['companies_house', 'taxcalc'], true) ? now()->subHours(4) : null,
             ]);
         }
+
+        TenantContext::clear();
     }
 }

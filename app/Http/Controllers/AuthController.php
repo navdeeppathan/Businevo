@@ -4,13 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\PracticeSetting;
 use App\Models\User;
-use App\Support\BusinevoCatalog;
+use App\Services\TenantProvisioner;
+use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
 
 class AuthController extends Controller
@@ -69,49 +68,23 @@ class AuthController extends Controller
         return view('auth.register');
     }
 
-    public function register(Request $request): RedirectResponse
+    public function register(Request $request, TenantProvisioner $provisioner): RedirectResponse
     {
         $validated = $request->validate([
-            'business_type' => ['required', 'string', 'in:Limited Company,Sole Trader,Partnership,Limited Liability Partnership'],
-            'business_name' => ['required', 'string', 'max:150'],
-            'is_vat_registered' => ['nullable', 'boolean'],
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:40'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'plan_clients_limit' => ['nullable', 'integer', 'min:5', 'max:30000'],
         ]);
 
-        $user = DB::transaction(function () use ($validated, $request) {
-            $practice = PracticeSetting::current();
-            $practice->update([
-                'practice_name' => $validated['business_name'],
-                'business_type' => $validated['business_type'],
-                'vat_registered' => $request->boolean('is_vat_registered'),
-                'trial_starts_at' => now(),
-                'trial_ends_at' => now()->addDays(28),
-                'plan_status' => 'trial',
-                'plan_clients_limit' => $validated['plan_clients_limit'] ?? 250,
-                'module_defaults' => $practice->module_defaults ?? array_fill_keys(array_keys(BusinevoCatalog::MODULES), true),
-            ]);
-
-            return User::create([
-                'name' => $validated['name'],
-                'email' => $validated['email'],
-                'phone' => $validated['phone'] ?? null,
-                'password' => Hash::make($validated['password']),
-                'role' => 'owner',
-                'job_title' => 'Managing Partner',
-                'avatar_color' => '#0F766E',
-                'is_active' => true,
-                'last_login_at' => now(),
-            ]);
-        });
+        $user = $provisioner->provision($validated);
 
         Auth::login($user);
         $request->session()->regenerate();
+        TenantContext::clear();
 
-        return redirect()->route('app.dashboard')->with('success', 'Your 28-day free trial is active! Welcome to your practice workspace.');
+        return redirect()->route('app.company-profile.edit')
+            ->with('success', 'Your 28-day free trial is active! Please complete your accounting firm profile to continue.');
     }
 
     public function loginScreenDetails(): JsonResponse

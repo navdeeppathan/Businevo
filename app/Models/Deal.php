@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTenant;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Deal extends Model
 {
+    use BelongsToTenant;
+
     public const STAGES = [
         'new' => 'New',
         'qualified' => 'Qualified',
@@ -18,6 +22,7 @@ class Deal extends Model
     ];
 
     protected $fillable = [
+        'tenant_id',
         'client_id',
         'assigned_to',
         'title',

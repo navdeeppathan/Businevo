@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,16 +10,26 @@ use Illuminate\Support\Str;
 
 class Client extends Model
 {
+    use BelongsToTenant;
+
     protected $fillable = [
+        'tenant_id',
         'office_id',
         'manager_id',
         'business_type',
+        'jurisdiction',
         'client_subtype',
         'company_name',
         'company_number',
+        'company_status',
         'auth_code',
         'e_reminders',
         'sic_codes',
+        'previous_names',
+        'officers_data',
+        'filing_history',
+        'ch_source',
+        'ch_last_synced_at',
         'vat_number',
         'utr',
         'contact_name',
@@ -28,6 +39,7 @@ class Client extends Model
         'contact_email',
         'contact_phone',
         'address',
+        'postal_code',
         'addresses',
         'related_individuals',
         'related_businesses',
@@ -39,9 +51,12 @@ class Client extends Model
         'annual_turnover',
         'total_annual_fee',
         'year_end_date',
+        'accounts_next_due',
+        'accounts_last_made_up_to',
         'incorporation_date',
         'engage_date',
         'confirmation_statement_date',
+        'confirmation_next_due',
         'vat_quarter_end',
         'marketing_source',
         'trade',
@@ -58,12 +73,19 @@ class Client extends Model
         'annual_turnover' => 'decimal:2',
         'total_annual_fee' => 'decimal:2',
         'year_end_date' => 'date',
+        'accounts_next_due' => 'date',
+        'accounts_last_made_up_to' => 'date',
         'incorporation_date' => 'date',
         'engage_date' => 'date',
         'confirmation_statement_date' => 'date',
+        'confirmation_next_due' => 'date',
+        'ch_last_synced_at' => 'datetime',
         'e_reminders' => 'boolean',
         'terms_accepted' => 'boolean',
         'sic_codes' => 'array',
+        'previous_names' => 'array',
+        'officers_data' => 'array',
+        'filing_history' => 'array',
         'addresses' => 'array',
         'related_individuals' => 'array',
         'related_businesses' => 'array',
@@ -136,5 +158,20 @@ class Client extends Model
     public function messages(): HasMany
     {
         return $this->hasMany(Message::class);
+    }
+
+    public function engagements(): HasMany
+    {
+        return $this->hasMany(ClientEngagement::class);
+    }
+
+    public function engagementDocuments(): HasMany
+    {
+        return $this->hasMany(EngagementDocument::class);
+    }
+
+    public function engagementDeadlines(): HasMany
+    {
+        return $this->hasMany(EngagementDeadline::class);
     }
 }

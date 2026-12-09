@@ -35,7 +35,7 @@ class JobController extends Controller
             'phases' => PracticeJob::PHASES,
             'jobsByPhase' => $jobs->groupBy('phase'),
             'clients' => Client::orderBy('company_name')->get(),
-            'users' => User::where('is_active', true)->orderBy('name')->get(),
+            'users' => User::where('tenant_id', auth()->user()->tenant_id)->where('is_active', true)->orderBy('name')->get(),
             'workflows' => Workflow::where('is_active', true)->get(),
         ]);
     }

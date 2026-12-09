@@ -26,7 +26,14 @@ class CompaniesHouseController extends Controller
     public function show(string $companyNumber): JsonResponse
     {
         $profile = $this->ch->getCompanyProfile($companyNumber);
-        abort_if(! $profile, 404, 'Company not found in Companies House.');
+
+        if (! $profile) {
+            return response()->json(['message' => 'Company not found in Companies House.'], 404);
+        }
+
+        if (! empty($profile['error'])) {
+            return response()->json(['message' => $profile['error']], $profile['status_code'] ?? 502);
+        }
 
         return response()->json($profile);
     }

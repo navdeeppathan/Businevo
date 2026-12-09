@@ -21,11 +21,13 @@ class SettingsController extends Controller
 {
     public function index(): View
     {
+        $tenantId = auth()->user()->tenant_id;
+
         return view('app.settings.index', [
             'practice' => PracticeSetting::current(),
             'modules' => BusinevoCatalog::MODULES,
             'offices' => Office::orderBy('name')->get(),
-            'users' => User::with('office')->orderBy('name')->get(),
+            'users' => User::with('office')->where('tenant_id', $tenantId)->orderBy('name')->get(),
             'services' => Service::orderBy('sort_order')->get(),
             'customFields' => CustomField::all(),
             'templates' => DocumentTemplate::all(),
@@ -109,6 +111,7 @@ class SettingsController extends Controller
         ]);
 
         User::create([
+            'tenant_id' => auth()->user()->tenant_id,
             'name' => $validated['name'],
             'email' => $validated['email'],
             'role' => $validated['role'],

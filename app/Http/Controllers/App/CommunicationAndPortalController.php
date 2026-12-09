@@ -21,7 +21,7 @@ class CommunicationAndPortalController extends Controller
         return view('app.communications.index', [
             'messages' => Message::with(['client', 'user'])->latest()->get(),
             'clients' => Client::orderBy('company_name')->get(),
-            'users' => User::where('is_active', true)->get(),
+            'users' => User::where('tenant_id', auth()->user()->tenant_id)->where('is_active', true)->get(),
             'rules' => AutomationRule::all(),
         ]);
     }

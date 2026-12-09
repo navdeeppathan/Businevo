@@ -44,7 +44,7 @@ class ClientController extends Controller
             'clients' => $query->orderBy('id')->paginate(25)->withQueryString(),
             'totalClientsCount' => Client::count(),
             'offices' => Office::orderBy('name')->get(),
-            'users' => User::where('is_active', true)->orderBy('name')->get(),
+            'users' => User::where('tenant_id', auth()->user()->tenant_id)->where('is_active', true)->orderBy('name')->get(),
             'customFields' => CustomField::where('entity_type', 'client')->get(),
         ]);
     }
@@ -76,119 +76,182 @@ class ClientController extends Controller
     public function create(Request $request): View
     {
         $type = $request->get('type', 'Limited Company');
+        $tenantId = auth()->user()->tenant_id;
 
         return view('app.clients.create', [
             'clientType' => $type,
             'offices' => Office::orderBy('name')->get(),
-            'users' => User::where('is_active', true)->orderBy('name')->get(),
-            'services' => Service::where('is_active', true)->orderBy('sort_order')->get(),
-            'existingNames' => Client::pluck('company_name')->map(fn ($n) => strtolower(trim($n)))->values()->all(),
+            'users' => User::where('tenant_id', $tenantId)->where('is_active', true)->orderBy('name')->get(),
+            'services' => Service::with('pricingSlabs')->where('is_active', true)->orderBy('category')->orderBy('sort_order')->orderBy('name')->get(),
+            'existingCompanyNumbers' => Client::whereNotNull('company_number')->pluck('company_number')->map(fn ($n) => strtoupper(trim($n)))->values()->all(),
             'sicCatalog' => \App\Support\BusinevoCatalog::ukSicCodes(),
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, \App\Services\EngagementActivator $activator): RedirectResponse
     {
+        $tenantId = auth()->user()->tenant_id;
+
         $validated = $request->validate([
             'company_name' => ['required', 'string', 'max:180'],
             'business_type' => ['required', 'string', 'max:60'],
+            'jurisdiction' => ['nullable', 'string', 'max:60'],
             'client_subtype' => ['nullable', 'string', 'max:80'],
             'status' => ['required', 'in:prospect,onboarding,active,archived,disengaged'],
             'company_number' => ['nullable', 'string', 'max:30'],
+            'company_status' => ['nullable', 'string', 'max:40'],
             'auth_code' => ['nullable', 'string', 'max:40'],
             'e_reminders' => ['nullable', 'boolean'],
             'sic_codes' => ['nullable', 'array'],
             'engage_date' => ['nullable', 'date'],
             'incorporation_date' => ['nullable', 'date'],
             'year_end_date' => ['nullable', 'date'],
-            'marketing_source' => ['nullable', 'string', 'max:100'],
-            'trade' => ['nullable', 'string', 'max:100'],
-            'contact_name' => ['nullable', 'string', 'max:120'],
+            'accounts_next_due' => ['nullable', 'date'],
+            'accounts_last_made_up_to' => ['nullable', 'date'],
+            'confirmation_statement_date' => ['nullable', 'date'],
+            'confirmation_next_due' => ['nullable', 'date'],
+            'address' => ['nullable', 'string', 'max:1000'],
+            'postal_code' => ['nullable', 'string', 'max:20'],
+            'vat_number' => ['nullable', 'string', 'max:30'],
+            'utr' => ['nullable', 'string', 'max:30'],
+            'contact_name' => ['required', 'string', 'max:120'],
             'contact_email' => ['nullable', 'email', 'max:150'],
             'contact_phone' => ['nullable', 'string', 'max:40'],
             'office_id' => ['nullable', 'exists:offices,id'],
             'manager_id' => ['nullable', 'exists:users,id'],
-            'addresses_json' => ['nullable', 'string'],
-            'individuals_json' => ['nullable', 'string'],
-            'businesses_json' => ['nullable', 'string'],
-            'services_json' => ['nullable', 'string'],
-            'catchup_json' => ['nullable', 'string'],
-            'external_json' => ['nullable', 'string'],
-            'terms_json' => ['nullable', 'string'],
-            'ard_month' => ['nullable', 'string', 'max:10'],
-            'ard_day' => ['nullable', 'integer', 'min:1', 'max:31'],
-            'cs01_month' => ['nullable', 'string', 'max:10'],
-            'cs01_day' => ['nullable', 'integer', 'min:1', 'max:31'],
-            'total_annual_fee' => ['nullable', 'numeric', 'min:0'],
-            'terms_accepted' => ['nullable', 'boolean'],
+            'previous_names_json' => ['nullable', 'string'],
+            'officers_json' => ['nullable', 'string'],
+            'filing_history_json' => ['nullable', 'string'],
+            'ch_source' => ['nullable', 'string', 'max:30'],
+            'notes' => ['nullable', 'string'],
+            'service_ids' => ['nullable', 'array'],
+            'service_ids.*' => ['exists:services,id'],
+            'metrics' => ['nullable', 'array'],
+            'overrides' => ['nullable', 'array'],
+            'discounts' => ['nullable', 'array'],
+            'generate_proposal' => ['nullable', 'boolean'],
+            'activate_immediately' => ['nullable', 'boolean'],
         ]);
 
-        $addresses = json_decode($request->input('addresses_json') ?: '[]', true) ?: [];
-        $individuals = json_decode($request->input('individuals_json') ?: '[]', true) ?: [];
-        $businesses = json_decode($request->input('businesses_json') ?: '[]', true) ?: [];
-        $servicesPricing = json_decode($request->input('services_json') ?: '[]', true) ?: [];
-        $catchupFees = json_decode($request->input('catchup_json') ?: '[]', true) ?: [];
-        $externalSystems = json_decode($request->input('external_json') ?: '[]', true) ?: [];
-        $termsData = json_decode($request->input('terms_json') ?: '[]', true) ?: [];
+        $companyNumber = ! empty($validated['company_number'])
+            ? strtoupper(trim($validated['company_number']))
+            : null;
 
-        $yearEndDate = $validated['year_end_date'] ?? null;
-        if (! $yearEndDate && ! empty($validated['ard_month']) && ! empty($validated['ard_day'])) {
-            $monthNum = date('m', strtotime($validated['ard_month'] . ' 1'));
-            $yearEndDate = now()->year . '-' . $monthNum . '-' . str_pad((string) $validated['ard_day'], 2, '0', STR_PAD_LEFT);
+        if ($companyNumber && Client::where('tenant_id', $tenantId)->where('company_number', $companyNumber)->exists()) {
+            return back()->withInput()->withErrors([
+                'company_number' => "A client with Companies House number {$companyNumber} already exists in your practice.",
+            ]);
         }
 
-        $cs01Date = null;
-        if (! empty($validated['cs01_month']) && ! empty($validated['cs01_day'])) {
-            $monthNum = date('m', strtotime($validated['cs01_month'] . ' 1'));
-            $cs01Date = now()->year . '-' . $monthNum . '-' . str_pad((string) $validated['cs01_day'], 2, '0', STR_PAD_LEFT);
-        }
+        $previousNames = json_decode($request->input('previous_names_json') ?: '[]', true) ?: [];
+        $officers = json_decode($request->input('officers_json') ?: '[]', true) ?: [];
+        $filingHistory = json_decode($request->input('filing_history_json') ?: '[]', true) ?: [];
 
-        $primaryContact = $individuals[0]['name'] ?? ($validated['contact_name'] ?? $validated['company_name']);
+        $individuals = collect($officers)->map(fn ($o) => [
+            'name' => $o['name'] ?? '',
+            'role' => $o['role'] ?? 'Director',
+            'email' => '',
+        ])->values()->all();
+
+        $chSource = $validated['ch_source'] ?? ($companyNumber ? 'companies_house_api' : 'manual');
 
         $client = Client::create([
+            'tenant_id' => $tenantId,
             'office_id' => $validated['office_id'] ?? Office::first()?->id,
             'manager_id' => $validated['manager_id'] ?? auth()->id(),
             'business_type' => $validated['business_type'],
+            'jurisdiction' => $validated['jurisdiction'] ?? 'England & Wales',
             'client_subtype' => $validated['client_subtype'] ?? 'Limited by Shares',
             'company_name' => $validated['company_name'],
-            'company_number' => $validated['company_number'] ?? null,
+            'company_number' => $companyNumber,
+            'company_status' => $validated['company_status'] ?? 'active',
             'auth_code' => $validated['auth_code'] ?? null,
             'e_reminders' => $request->boolean('e_reminders'),
             'sic_codes' => $validated['sic_codes'] ?? [],
-            'contact_name' => $primaryContact,
-            'contact_title' => $individuals[0]['title'] ?? null,
-            'contact_surname' => $individuals[0]['surname'] ?? null,
-            'contact_email' => $individuals[0]['email'] ?? ($validated['contact_email'] ?? null),
-            'contact_phone' => $individuals[0]['phone'] ?? ($validated['contact_phone'] ?? null),
-            'address' => $addresses[0]['details'] ?? null,
-            'addresses' => $addresses,
+            'previous_names' => $previousNames,
+            'officers_data' => $officers,
+            'filing_history' => $filingHistory,
+            'ch_source' => $chSource,
+            'ch_last_synced_at' => $chSource !== 'manual' ? now() : null,
+            'vat_number' => $validated['vat_number'] ?? null,
+            'utr' => $validated['utr'] ?? null,
+            'contact_name' => $validated['contact_name'],
+            'contact_email' => $validated['contact_email'] ?? null,
+            'contact_phone' => $validated['contact_phone'] ?? null,
+            'address' => $validated['address'] ?? null,
+            'postal_code' => $validated['postal_code'] ?? null,
+            'addresses' => ! empty($validated['address']) ? [['type' => 'Registered Office', 'details' => $validated['address'], 'default' => true]] : [],
             'related_individuals' => $individuals,
-            'related_businesses' => $businesses,
-            'services_pricing' => $servicesPricing,
-            'catchup_fees' => $catchupFees,
-            'external_systems' => $externalSystems,
-            'custom_fields' => ['terms' => $termsData],
-            'total_annual_fee' => $validated['total_annual_fee'] ?? 0,
-            'terms_accepted' => $request->boolean('terms_accepted', true),
             'engage_date' => $validated['engage_date'] ?? now()->toDateString(),
             'incorporation_date' => $validated['incorporation_date'] ?? null,
-            'year_end_date' => $yearEndDate,
-            'confirmation_statement_date' => $cs01Date,
-            'marketing_source' => $validated['marketing_source'] ?? 'default: not set',
-            'trade' => $validated['trade'] ?? 'default: TBC',
+            'year_end_date' => $validated['year_end_date'] ?? null,
+            'accounts_next_due' => $validated['accounts_next_due'] ?? null,
+            'accounts_last_made_up_to' => $validated['accounts_last_made_up_to'] ?? null,
+            'confirmation_statement_date' => $validated['confirmation_statement_date'] ?? null,
+            'confirmation_next_due' => $validated['confirmation_next_due'] ?? null,
             'status' => $validated['status'],
+            'notes' => $validated['notes'] ?? null,
         ]);
 
-        return redirect()->route('app.clients.hub', ['client' => $client->id, 'section' => 'overview'])
-            ->with('success', "Client {$client->company_name} created.");
+        $selectedServiceIds = $validated['service_ids'] ?? [];
+        if (! empty($selectedServiceIds)) {
+            $activator->createFromServices(
+                $client,
+                $selectedServiceIds,
+                $validated['metrics'] ?? [],
+                $validated['overrides'] ?? [],
+                $validated['discounts'] ?? [],
+                $request->boolean('generate_proposal', true),
+                $request->boolean('activate_immediately', false)
+            );
+        }
+
+        return redirect()->route('app.clients.hub', ['client' => $client->id, 'section' => ! empty($selectedServiceIds) ? 'engagements' : 'overview'])
+            ->with('success', "Client {$client->company_name} created" . (! empty($selectedServiceIds) ? ' with ' . count($selectedServiceIds) . ' service engagement(s).' : '.'));
+    }
+
+    public function refreshFromCompaniesHouse(Client $client, \App\Services\CompaniesHouseService $ch): RedirectResponse
+    {
+        if (empty($client->company_number)) {
+            return back()->withErrors(['company_number' => 'This client does not have a Companies House number to sync.']);
+        }
+
+        $profile = $ch->getCompanyProfile($client->company_number);
+        if (! $profile || ! empty($profile['error'])) {
+            return back()->withErrors(['company_number' => $profile['error'] ?? 'Company not found on Companies House.']);
+        }
+
+        $client->update([
+            'company_name' => $profile['company_name'] ?: $client->company_name,
+            'company_status' => $profile['company_status'] ?? $client->company_status,
+            'jurisdiction' => $profile['jurisdiction'] ?? $client->jurisdiction,
+            'address' => $profile['address_single'] ?: $client->address,
+            'postal_code' => $profile['postal_code'] ?: $client->postal_code,
+            'sic_codes' => $profile['sic_codes'] ?: $client->sic_codes,
+            'previous_names' => $profile['previous_names'] ?? $client->previous_names,
+            'officers_data' => $profile['officers'] ?? $client->officers_data,
+            'filing_history' => $profile['filing_history'] ?? $client->filing_history,
+            'incorporation_date' => $profile['date_of_creation'] ?: $client->incorporation_date,
+            'accounts_next_due' => $profile['accounts_next_due'] ?: $client->accounts_next_due,
+            'accounts_last_made_up_to' => $profile['accounts_last_made_up_to'] ?: $client->accounts_last_made_up_to,
+            'confirmation_next_due' => $profile['confirmation_next_due'] ?: $client->confirmation_next_due,
+            'ch_source' => $profile['mode'],
+            'ch_last_synced_at' => now(),
+        ]);
+
+        return back()->with('success', 'Company details refreshed from Companies House.');
     }
 
     public function show(Request $request, Client $client, ?string $section = null): View
     {
+        $tenantId = auth()->user()->tenant_id;
+
         $client->load([
             'office', 'manager', 'deals', 'proposals', 'engagementLetters',
             'jobs.assignee', 'jobs.checklists', 'timeLogs.user', 'invoices', 'amlChecks',
             'portalDocuments', 'messages.user',
+            'engagements.documents', 'engagements.deadlines',
+            'engagementDocuments', 'engagementDeadlines.assignee',
         ]);
 
         $section = $section ?: $request->get('section', 'overview');
@@ -197,8 +260,8 @@ class ClientController extends Controller
             'client' => $client,
             'activeSection' => $section,
             'offices' => Office::orderBy('name')->get(),
-            'users' => User::where('is_active', true)->orderBy('name')->get(),
-            'services' => Service::where('is_active', true)->orderBy('sort_order')->get(),
+            'users' => User::where('tenant_id', $tenantId)->where('is_active', true)->orderBy('name')->get(),
+            'services' => Service::with('pricingSlabs')->where('is_active', true)->orderBy('category')->orderBy('name')->get(),
             'customFields' => CustomField::where('entity_type', 'client')->get(),
         ]);
     }

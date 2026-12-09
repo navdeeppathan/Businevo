@@ -56,23 +56,22 @@ class BusinevoUnifiedAppTest extends TestCase
         }
     }
 
-    public function test_free_trial_registration_activates_28_day_trial_in_unified_site(): void
+    public function test_free_trial_registration_creates_tenant_and_redirects_to_profile_completion(): void
     {
         $response = $this->post('/register', [
-            'business_type' => 'Limited Company',
-            'business_name' => 'Nexteck Accounting',
-            'is_vat_registered' => '1',
             'name' => 'Test Partner',
             'email' => 'partner@nexteck-demo.test',
+            'phone' => '02079460000',
             'password' => 'secret1234',
             'password_confirmation' => 'secret1234',
-            'plan_clients_limit' => 250,
         ]);
 
-        $response->assertRedirect('/app/dashboard');
+        $response->assertRedirect('/app/company-profile');
         $this->assertAuthenticated();
-        $this->assertSame('Nexteck Accounting', PracticeSetting::current()->practice_name);
-        $this->assertGreaterThanOrEqual(27, PracticeSetting::current()->trialDaysRemaining());
+        $user = User::where('email', 'partner@nexteck-demo.test')->firstOrFail();
+        $this->assertNotNull($user->tenant_id);
+        $this->assertSame('owner', $user->role);
+        $this->assertGreaterThanOrEqual(27, $user->tenant->trialDaysRemaining());
     }
 
     public function test_authenticated_workspace_pages_load_and_e_signature_works(): void
@@ -84,6 +83,11 @@ class BusinevoUnifiedAppTest extends TestCase
         foreach ([
             '/app/home',
             '/app/dashboard',
+            '/app/company-profile',
+            '/app/services',
+            '/app/services/create',
+            '/app/deadlines',
+            '/app/reports',
             '/app/clients',
             '/app/clients/add?type=Limited%20Company',
             '/app/deals',
@@ -116,20 +120,15 @@ class BusinevoUnifiedAppTest extends TestCase
         $client = Client::firstOrFail();
         $this->get('/portal-qr/' . $client->portal_qr_token)->assertOk();
 
-        // 10-step client wizard save
+        // Single-page Companies House client create save
         $this->post('/app/clients', [
             'business_type' => 'Limited Company',
             'client_subtype' => 'Limited by Shares',
             'status' => 'active',
             'company_name' => 'Nexteck Limited',
             'company_number' => '14589210',
-            'ard_month' => 'Jun',
-            'ard_day' => 30,
-            'cs01_month' => 'Jan',
-            'cs01_day' => 1,
-            'services_json' => json_encode([['name' => 'Bookkeeping', 'fee' => 1200, 'state' => 'active']]),
-            'terms_json' => json_encode(['paymentDueDays' => '7']),
-            'total_annual_fee' => 1200,
+            'contact_name' => 'Nexteck Director',
+            'contact_email' => 'director@nexteck.test',
         ])->assertRedirect();
 
         $this->assertDatabaseHas('clients', [
