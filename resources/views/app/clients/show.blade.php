@@ -18,18 +18,30 @@
 @endsection
 
 @php
-    $clientServices = collect($client->services_pricing ?? [])->filter(fn ($s) => ($s['state'] ?? 'off') !== 'off');
+    $clientEngagements = $client->engagements;
+    $clientServices = $clientEngagements->isNotEmpty()
+        ? $clientEngagements->map(fn ($e) => [
+            'name' => $e->service_name,
+            'period' => $e->billing_frequency ?: 'annually',
+            'fee' => (float) $e->agreed_fee,
+        ])
+        : collect($client->services_pricing ?? [])->filter(fn ($s) => ($s['state'] ?? 'off') !== 'off');
+
     $annualServices = $clientServices->filter(fn ($s) => ($s['period'] ?? 'annually') === 'annually');
     $quarterlyServices = $clientServices->filter(fn ($s) => ($s['period'] ?? '') === 'quarterly');
     $monthlyServices = $clientServices->filter(fn ($s) => ($s['period'] ?? '') === 'monthly');
+    $oneTimeServices = $clientServices->filter(fn ($s) => in_array($s['period'] ?? '', ['one_time', 'custom'], true));
 
     $annualFeesSum = $annualServices->sum(fn ($s) => (float) ($s['fee'] ?? 0));
     $quarterlyFeesSum = $quarterlyServices->sum(fn ($s) => (float) ($s['fee'] ?? 0));
     $monthlyFeesSum = $monthlyServices->sum(fn ($s) => (float) ($s['fee'] ?? 0));
     $computedAnnualTotal = $annualFeesSum + ($quarterlyFeesSum * 4) + ($monthlyFeesSum * 12);
-    $totalAnnualDisplay = (float) $client->total_annual_fee > 0 ? (float) $client->total_annual_fee : $computedAnnualTotal;
+    $totalAnnualDisplay = $computedAnnualTotal > 0 ? $computedAnnualTotal : (float) $client->total_annual_fee;
 
-    $clientCatchups = collect($client->catchup_fees ?? []);
+    $clientCatchups = $oneTimeServices->isNotEmpty()
+        ? $oneTimeServices->map(fn ($s) => ['label' => $s['name'], 'amount' => $s['fee']])
+        : collect($client->catchup_fees ?? []);
+    $catchupSum = $clientCatchups->sum(fn ($c) => (float) ($c['amount'] ?? 0));
     $clientIndividuals = collect($client->related_individuals ?? []);
     $clientBusinesses = collect($client->related_businesses ?? []);
     $clientAddresses = collect($client->addresses ?? []);
@@ -305,17 +317,22 @@
                             </div>
                         </div>
 
-                        {{-- Catch-up fees accordion --}}
+                        {{-- One-off & Catch-up fees accordion --}}
                         <div class="bg-white rounded-[12px] border border-[#E2E8F0] shadow-sm">
                             <button type="button" @click="openCatchup = !openCatchup" class="w-full px-5 py-4 flex items-center justify-between text-[14px] font-bold text-[#163A3A]">
-                                <span>Catch-up fees</span>
-                                <i class="fa-solid text-xs text-[#526568]" :class="openCatchup ? 'fa-chevron-down' : 'fa-chevron-right'"></i>
+                                <span>One-off &amp; Catch-up fees</span>
+                                <span class="flex items-center gap-2">
+                                    @if($catchupSum > 0)
+                                        <span class="font-appMono text-xs text-[#0F8B8D]">&pound;{{ number_format($catchupSum, 0) }}</span>
+                                    @endif
+                                    <i class="fa-solid text-xs text-[#526568]" :class="openCatchup ? 'fa-chevron-down' : 'fa-chevron-right'"></i>
+                                </span>
                             </button>
                             <div x-show="openCatchup" class="px-5 pb-4 border-t border-[#E2E8F0] pt-3 space-y-1.5 text-[12px] text-[#526568]" style="display: none;">
                                 @forelse($clientCatchups as $cu)
                                     <div class="flex justify-between"><span>{{ $cu['label'] ?? ($cu['service'] ?? 'Catch-up') }}</span><span class="font-appMono">&pound;{{ number_format((float)($cu['amount'] ?? 0), 2) }}</span></div>
                                 @empty
-                                    <div class="text-[#94A3A8]">No catch-up fees recorded.</div>
+                                    <div class="text-[#94A3A8]">No one-off or catch-up fees recorded.</div>
                                 @endforelse
                             </div>
                         </div>
