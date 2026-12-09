@@ -41,17 +41,17 @@
       }">
 
     {{-- Deep Navy Accounting SaaS Sidebar (#172B4D, Active #0F8B8D) --}}
-    <aside class="w-[76px] m-2 rounded-[12px] bg-[#172B4D] text-white flex flex-col justify-between items-center py-3.5 shrink-0 sticky top-2 h-[calc(100vh-16px)] z-40 select-none shadow-md overflow-y-auto">
-        <div class="w-full flex flex-col items-center">
+    <aside class="w-[76px] m-2 rounded-[12px] bg-[#172B4D] text-white flex flex-col justify-between items-center py-3 shrink-0 sticky top-2 h-[calc(100vh-16px)] z-40 select-none shadow-md">
+        <div class="w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {{-- Top Hex Geometric Logo (Businevo) --}}
-            <a href="{{ route('app.home') }}" class="w-10 h-10 flex items-center justify-center rounded-[10px] hover:bg-white/10 transition" title="{{ $practice->practice_name }}">
+            <a href="{{ route('app.home') }}" class="w-10 h-10 shrink-0 flex items-center justify-center rounded-[10px] hover:bg-white/10 transition" title="{{ $practice->practice_name }}">
                 <svg class="w-7 h-7 text-[#0F8B8D]" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M16 3.5L26.5 9.5v4.2L17.5 18.8M26.5 17.5v5L16 28.5 5.5 22.5v-13L16 3.5"/>
                     <path d="M12.5 11.5h6.5a2.5 2.5 0 010 5h-6.5v-5zm0 5h7a2.5 2.5 0 010 5h-7v-5z" fill="currentColor" stroke="none"/>
                 </svg>
             </a>
 
-            <div class="w-9 h-[1px] bg-white/15 my-2.5"></div>
+            <div class="w-9 h-[1px] bg-white/15 my-2 shrink-0"></div>
 
             @php
                 $isActive = fn (string $pattern) => request()->routeIs($pattern);
@@ -60,77 +60,77 @@
                     : 'text-slate-300 hover:bg-white/10 hover:text-white font-medium';
             @endphp
 
-            <a href="{{ route('app.home') }}" class="w-full py-2 flex flex-col items-center gap-1 text-[10px] transition {{ $navClass('app.home') }}">
-                <i class="fa-solid fa-house text-[15px]"></i>
+            <a href="{{ route('app.home') }}" class="w-full py-1.5 flex flex-col items-center gap-0.5 text-[10px] transition shrink-0 {{ $navClass('app.home') }}">
+                <i class="fa-solid fa-house text-[14px]"></i>
                 <span>Home</span>
             </a>
 
             @if($user->canAccessModule('dashboard'))
-            <a href="{{ route('app.dashboard') }}" class="w-full py-2 flex flex-col items-center gap-1 text-[10px] transition {{ $navClass('app.dashboard') }}">
-                <i class="fa-solid fa-table-cells-large text-[15px]"></i>
+            <a href="{{ route('app.dashboard') }}" class="w-full py-1.5 flex flex-col items-center gap-0.5 text-[10px] transition shrink-0 {{ $navClass('app.dashboard') }}">
+                <i class="fa-solid fa-table-cells-large text-[14px]"></i>
                 <span>Dashboard</span>
             </a>
             @endif
 
             @if($user->canAccessModule('clients'))
-            <a href="{{ route('app.clients.index') }}" class="w-full py-2 flex flex-col items-center gap-1 text-[10px] transition {{ $navClass('app.clients.*') }}">
-                <i class="fa-solid fa-users text-[15px]"></i>
+            <a href="{{ route('app.clients.index') }}" class="w-full py-1.5 flex flex-col items-center gap-0.5 text-[10px] transition shrink-0 {{ $navClass('app.clients.*') }}">
+                <i class="fa-solid fa-users text-[14px]"></i>
                 <span>Clients</span>
             </a>
             @endif
 
-            <a href="{{ route('app.services.index') }}" class="w-full py-2 flex flex-col items-center gap-1 text-[10px] transition {{ $navClass('app.services.*') }}">
-                <i class="fa-solid fa-sliders text-[15px]"></i>
+            <a href="{{ route('app.services.index') }}" class="w-full py-1.5 flex flex-col items-center gap-0.5 text-[10px] transition shrink-0 {{ $navClass('app.services.*') }}">
+                <i class="fa-solid fa-sliders text-[14px]"></i>
                 <span>Services</span>
             </a>
 
             @if($user->canAccessModule('deals'))
-            <a href="{{ route('app.deals.index') }}" class="w-full py-2 flex flex-col items-center gap-1 text-[10px] transition {{ $navClass('app.deals.*') }}">
-                <i class="fa-regular fa-money-bill-1 text-[15px]"></i>
+            <a href="{{ route('app.deals.index') }}" class="w-full py-1.5 flex flex-col items-center gap-0.5 text-[10px] transition shrink-0 {{ $navClass('app.deals.*') }}">
+                <i class="fa-regular fa-money-bill-1 text-[14px]"></i>
                 <span>Deals</span>
             </a>
             @endif
 
             @if($user->canAccessModule('jobs'))
-            <a href="{{ route('app.jobs.index') }}" class="w-full py-2 flex flex-col items-center gap-1 text-[10px] transition {{ $navClass('app.jobs.*') }}">
-                <i class="fa-solid fa-list-check text-[15px]"></i>
+            <a href="{{ route('app.jobs.index') }}" class="w-full py-1.5 flex flex-col items-center gap-0.5 text-[10px] transition shrink-0 {{ $navClass('app.jobs.*') }}">
+                <i class="fa-solid fa-list-check text-[14px]"></i>
                 <span>Jobs</span>
             </a>
             @endif
 
-            <a href="{{ route('app.deadlines.index') }}" class="w-full py-2 flex flex-col items-center gap-1 text-[10px] transition {{ $navClass('app.deadlines.*') }}">
-                <i class="fa-regular fa-calendar-check text-[15px]"></i>
+            <a href="{{ route('app.deadlines.index') }}" class="w-full py-1.5 flex flex-col items-center gap-0.5 text-[10px] transition shrink-0 {{ $navClass('app.deadlines.*') }}">
+                <i class="fa-regular fa-calendar-check text-[14px]"></i>
                 <span>Deadlines</span>
             </a>
 
             @if($user->canAccessModule('time_logs'))
-            <a href="{{ route('app.time-logs.index') }}" class="w-full py-2 flex flex-col items-center gap-1 text-[10px] transition {{ $navClass('app.time-logs.*') }}">
-                <i class="fa-regular fa-clock text-[15px]"></i>
+            <a href="{{ route('app.time-logs.index') }}" class="w-full py-1.5 flex flex-col items-center gap-0.5 text-[10px] transition shrink-0 {{ $navClass('app.time-logs.*') }}">
+                <i class="fa-regular fa-clock text-[14px]"></i>
                 <span>Time logs</span>
             </a>
             @endif
 
-            <a href="{{ route('app.reports.index') }}" class="w-full py-2 flex flex-col items-center gap-1 text-[10px] transition {{ $navClass('app.reports.*') }}">
-                <i class="fa-solid fa-chart-pie text-[15px]"></i>
+            <a href="{{ route('app.reports.index') }}" class="w-full py-1.5 flex flex-col items-center gap-0.5 text-[10px] transition shrink-0 {{ $navClass('app.reports.*') }}">
+                <i class="fa-solid fa-chart-pie text-[14px]"></i>
                 <span>Reports</span>
             </a>
 
-            <a href="{{ route('app.aml.index') }}" class="w-full py-2 flex flex-col items-center gap-1 text-[10px] transition {{ $navClass('app.aml.*') }}">
-                <i class="fa-solid fa-user-shield text-[15px]"></i>
+            <a href="{{ route('app.aml.index') }}" class="w-full py-1.5 flex flex-col items-center gap-0.5 text-[10px] transition shrink-0 {{ $navClass('app.aml.*') }}">
+                <i class="fa-solid fa-user-shield text-[14px]"></i>
                 <span>AML</span>
             </a>
         </div>
 
         {{-- Bottom Profile & Help --}}
-        <div class="w-full flex flex-col items-center space-y-2 relative mt-2">
+        <div class="w-full flex flex-col items-center space-y-1.5 relative pt-2 shrink-0">
             <div class="w-9 h-[1px] bg-white/15 mb-1"></div>
 
-            <button @click="profileMenu = !profileMenu" class="w-full py-1.5 flex flex-col items-center gap-1 text-[10px] text-slate-300 hover:text-white font-medium transition">
+            <button @click="profileMenu = !profileMenu" class="w-full py-1 flex flex-col items-center gap-0.5 text-[10px] text-slate-300 hover:text-white font-medium transition">
                 <span class="w-8 h-8 rounded-full bg-[#0F8B8D] ring-2 ring-white/20 text-white flex items-center justify-center text-[11px] font-semibold">{{ $initials }}</span>
                 <span>Profile</span>
             </button>
 
-            <div x-show="profileMenu" @click.outside="profileMenu = false" class="absolute left-16 bottom-12 w-56 bg-white text-[#64748B] rounded-[12px] shadow-xl border border-[#E2E8F0] p-2 text-xs z-50" style="display: none;">
+            <div x-show="profileMenu" @click.outside="profileMenu = false" class="fixed left-[92px] bottom-12 w-56 bg-white text-[#64748B] rounded-[12px] shadow-xl border border-[#E2E8F0] p-2 text-xs z-50" style="display: none;">
                 <div class="px-3 py-2 border-b border-[#E2E8F0]">
                     <div class="font-semibold text-[#172B4D]">{{ $user->name }}</div>
                     <div class="text-[#64748B] truncate">{{ $user->email }}</div>
