@@ -16,7 +16,7 @@
     "src": "node_modules/@fortawesome/fontawesome-free/webfonts/fa-v4compatibility.woff2"
   },
   "resources/css/app.css": {
-    "file": "assets/app-cef60676.css",
+    "file": "assets/app-ae3e5993.css",
     "isEntry": true,
     "src": "resources/css/app.css"
   },
