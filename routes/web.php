@@ -82,6 +82,7 @@ Route::prefix('portal')->name('portal.')->group(function () {
         Route::get('/services', [ClientPortalController::class, 'services'])->name('services');
         Route::get('/documents', [ClientPortalController::class, 'documents'])->name('documents');
         Route::post('/documents/{document}/upload', [ClientPortalController::class, 'uploadDocument'])->name('documents.upload');
+        Route::get('/documents/{document}/download', [ClientPortalController::class, 'downloadDocument'])->name('documents.download');
         Route::get('/agreements', [ClientPortalController::class, 'agreements'])->name('agreements');
         Route::post('/agreements/{letter}/sign', [ClientPortalController::class, 'signAgreement'])->name('agreements.sign');
         Route::get('/deadlines', [ClientPortalController::class, 'deadlines'])->name('deadlines');
@@ -135,6 +136,7 @@ Route::middleware('auth')->prefix('app')->name('app.')->group(function () {
         Route::post('/clients/{client}/engagements', [ClientEngagementController::class, 'store'])->name('clients.engagements.store');
         Route::post('/clients/{client}/engagements/{engagement}/activate', [ClientEngagementController::class, 'activate'])->name('clients.engagements.activate');
         Route::post('/clients/{client}/documents/{document}/upload', [ClientEngagementController::class, 'uploadDocument'])->name('clients.documents.upload');
+        Route::get('/clients/{client}/documents/{document}/download', [ClientEngagementController::class, 'downloadDocument'])->name('clients.documents.download');
         Route::post('/clients/{client}/documents/{document}/verify', [ClientEngagementController::class, 'verifyDocument'])->name('clients.documents.verify');
         Route::post('/clients/{client}/deadlines/{deadline}/extend', [ClientEngagementController::class, 'extendDeadline'])->name('clients.deadlines.extend');
         Route::post('/clients/{client}/deadlines/{deadline}/complete', [ClientEngagementController::class, 'completeDeadline'])->name('clients.deadlines.complete');

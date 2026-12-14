@@ -59,10 +59,21 @@ class ClientEngagementController extends Controller
     public function uploadDocument(Request $request, Client $client, EngagementDocument $document): RedirectResponse
     {
         abort_unless($document->client_id === $client->id, 404);
-        $maxKb = max(1024, ((int) $document->max_file_size_mb) * 1024);
+        $maxMb = min(2, max(1, (int) ($document->max_file_size_mb ?: 2)));
+        $maxKb = $maxMb * 1024;
+        $rules = ['required', 'file', "max:{$maxKb}"];
+
+        $allowed = $document->accepted_formats ?? [];
+        if (is_array($allowed) && count($allowed) > 0) {
+            $rules[] = 'mimes:' . implode(',', $allowed);
+        }
 
         $request->validate([
-            'file' => ['required', 'file', "max:{$maxKb}"],
+            'file' => $rules,
+        ], [
+            'file.required' => 'Please select a document to upload.',
+            'file.max' => "The document must not be larger than {$maxMb} MB.",
+            'file.mimes' => 'Invalid file format. Allowed formats: ' . strtoupper(implode(', ', (array) $allowed)) . '.',
         ]);
 
         $path = $request->file('file')->store("engagement-docs/{$client->tenant_id}/{$client->id}", 'public');
@@ -74,6 +85,17 @@ class ClientEngagementController extends Controller
         ]);
 
         return back()->with('success', "Document \"{$document->document_name}\" uploaded.");
+    }
+
+    public function downloadDocument(Client $client, EngagementDocument $document)
+    {
+        abort_unless($document->client_id === $client->id, 404);
+        abort_if(! $document->file_path || ! \Illuminate\Support\Facades\Storage::disk('public')->exists($document->file_path), 404);
+
+        return \Illuminate\Support\Facades\Storage::disk('public')->response(
+            $document->file_path,
+            basename($document->file_path)
+        );
     }
 
     public function verifyDocument(Client $client, EngagementDocument $document): RedirectResponse

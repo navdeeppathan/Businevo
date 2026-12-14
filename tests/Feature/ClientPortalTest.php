@@ -111,13 +111,26 @@ class ClientPortalTest extends TestCase
             $this->get($uri)->assertOk();
         }
 
-        // Client uploads required document
+        // Client uploads required document (reject > 2 MB with clear message)
         $doc = EngagementDocument::withoutGlobalScope('tenant')->where('client_id', $client->id)->firstOrFail();
+        $this->from('/portal/documents')
+            ->post("/portal/documents/{$doc->id}/upload", [
+                'file' => UploadedFile::fake()->create('too_big.pdf', 2500, 'application/pdf'),
+            ])
+            ->assertRedirect('/portal/documents')
+            ->assertSessionHasErrors(['file' => 'The document must not be larger than 2 MB.']);
+
         $this->post("/portal/documents/{$doc->id}/upload", [
             'file' => UploadedFile::fake()->create('statements.pdf', 200, 'application/pdf'),
         ])->assertRedirect();
 
-        $this->assertSame('uploaded', $doc->fresh()->status);
+        $doc->refresh();
+        $this->assertSame('uploaded', $doc->status);
+        $this->get('/portal/documents')
+            ->assertOk()
+            ->assertSee(basename($doc->file_path))
+            ->assertSee('View / Download');
+        $this->get("/portal/documents/{$doc->id}/download")->assertOk();
 
         // Client signs engagement letter
         $letter = $client->engagementLetters()->withoutGlobalScope('tenant')->firstOrFail();
@@ -150,5 +163,27 @@ class ClientPortalTest extends TestCase
         $this->post("/portal/documents/{$otherDoc->id}/upload", [
             'file' => UploadedFile::fake()->create('hack.pdf', 100, 'application/pdf'),
         ])->assertForbidden();
+
+        $this->get("/portal/documents/{$otherDoc->id}/download")->assertForbidden();
+
+        // Staff side: can see, download, and gets 2 MB validation error on oversized upload
+        $this->post('/portal/logout');
+        $this->actingAs($owner)
+            ->get("/app/clients/hub/{$client->id}/engagements")
+            ->assertOk()
+            ->assertSee(basename($doc->file_path))
+            ->assertSee('View / Download');
+
+        $this->actingAs($owner)
+            ->get("/app/clients/{$client->id}/documents/{$doc->id}/download")
+            ->assertOk();
+
+        $this->actingAs($owner)
+            ->from("/app/clients/hub/{$client->id}/engagements")
+            ->post("/app/clients/{$client->id}/documents/{$doc->id}/upload", [
+                'file' => UploadedFile::fake()->create('staff_too_big.pdf', 2500, 'application/pdf'),
+            ])
+            ->assertRedirect("/app/clients/hub/{$client->id}/engagements")
+            ->assertSessionHasErrors(['file' => 'The document must not be larger than 2 MB.']);
     }
 }

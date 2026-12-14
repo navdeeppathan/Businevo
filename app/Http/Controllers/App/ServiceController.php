@@ -211,7 +211,7 @@ class ServiceController extends Controller
                     'requirement_type' => $doc['requirement_type'] ?? 'mandatory',
                     'condition_entity_types' => $entities,
                     'accepted_formats' => $formats,
-                    'max_file_size_mb' => (int) ($doc['max_file_size_mb'] ?? 10),
+                    'max_file_size_mb' => min(2, max(1, (int) ($doc['max_file_size_mb'] ?? 2))),
                     'allow_multiple' => ! empty($doc['allow_multiple']),
                     'requires_verification' => ! empty($doc['requires_verification']),
                     'track_expiry' => ! empty($doc['track_expiry']),

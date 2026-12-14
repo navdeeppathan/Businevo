@@ -673,10 +673,22 @@
                         <h3 class="text-sm font-bold text-[#172B4D]">Required Document Checklist ({{ $client->engagementDocuments->count() }})</h3>
                         @forelse($client->engagementDocuments as $ed)
                             <div class="p-3 rounded-[8px] border border-[#E2E8F0] space-y-2">
-                                <div class="flex items-center justify-between">
-                                    <span class="font-semibold text-[#172B4D]">{{ $ed->document_name }} <span class="text-[10px] text-[#64748B]">({{ $ed->requirement_type }})</span></span>
+                                <div class="flex items-center justify-between gap-2">
+                                    <div>
+                                        <span class="font-semibold text-[#172B4D]">{{ $ed->document_name }} <span class="text-[10px] text-[#64748B]">({{ $ed->requirement_type }})</span></span>
+                                        <p class="text-[10px] text-[#64748B]">Max {{ min(2, max(1, (int) ($ed->max_file_size_mb ?: 2))) }} MB @if($ed->accepted_formats) · {{ strtoupper(implode(', ', $ed->accepted_formats)) }} @endif</p>
+                                    </div>
                                     <span class="px-2 py-0.5 rounded-full font-mono text-[10px] {{ $ed->status === 'verified' ? 'bg-[#0F8B8D]/10 text-[#0F8B8D]' : 'bg-amber-50 text-amber-800' }}">{{ strtoupper($ed->status) }}</span>
                                 </div>
+                                @if($ed->file_path)
+                                    <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[6px] bg-[#F7F9FC] border border-[#E2E8F0] text-[11px]">
+                                        <span class="text-[#172B4D] font-medium truncate"><i class="fa-solid fa-file-lines text-[#0F8B8D] mr-1.5"></i>{{ basename($ed->file_path) }}</span>
+                                        <a href="{{ route('app.clients.documents.download', [$client, $ed]) }}" target="_blank"
+                                           class="shrink-0 px-2.5 py-1 rounded bg-white border border-[#E2E8F0] text-[#0F8B8D] hover:bg-[#0F8B8D]/10 font-semibold transition">
+                                            <i class="fa-solid fa-eye mr-1"></i>View / Download
+                                        </a>
+                                    </div>
+                                @endif
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <form method="POST" action="{{ route('app.clients.documents.upload', [$client, $ed]) }}" enctype="multipart/form-data" class="flex items-center gap-2">
                                         @csrf

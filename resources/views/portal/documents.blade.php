@@ -18,15 +18,26 @@
                 @if($doc->description || $doc->instructions)
                     <p class="text-[#64748B]">{{ $doc->instructions ?: $doc->description }}</p>
                 @endif
+                @if($doc->file_path)
+                    <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-[8px] bg-[#F7F9FC] border border-[#E2E8F0]">
+                        <span class="text-[#172B4D] font-medium truncate">
+                            <i class="fa-solid fa-file-lines text-[#0F8B8D] mr-1.5"></i>Uploaded: {{ basename($doc->file_path) }}
+                        </span>
+                        <a href="{{ route('portal.documents.download', $doc) }}" target="_blank"
+                           class="shrink-0 px-3 py-1 rounded-[6px] bg-white border border-[#E2E8F0] text-[#0F8B8D] hover:bg-[#0F8B8D]/10 font-semibold transition">
+                            <i class="fa-solid fa-eye mr-1"></i>View / Download
+                        </a>
+                    </div>
+                @endif
                 <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
                     <span class="text-[11px] text-[#64748B]">
-                        Formats: {{ strtoupper(implode(', ', $doc->accepted_formats ?? ['pdf'])) }} &middot; Max {{ $doc->max_file_size_mb }}MB
+                        Formats: {{ strtoupper(implode(', ', $doc->accepted_formats ?? ['pdf'])) }} &middot; Max {{ min(2, max(1, (int) ($doc->max_file_size_mb ?: 2))) }} MB
                         @if($doc->due_date) &middot; Due {{ $doc->due_date->format('d M Y') }} @endif
                     </span>
                     <form method="POST" action="{{ route('portal.documents.upload', $doc) }}" enctype="multipart/form-data" class="flex items-center gap-2">
                         @csrf
                         <input type="file" name="file" required class="text-[11px] w-52">
-                        <button type="submit" class="px-3.5 py-1.5 rounded-[6px] bg-[#0F8B8D] hover:bg-[#0c7476] text-white font-semibold">Upload</button>
+                        <button type="submit" class="px-3.5 py-1.5 rounded-[6px] bg-[#0F8B8D] hover:bg-[#0c7476] text-white font-semibold">{{ $doc->file_path ? 'Replace' : 'Upload' }}</button>
                     </form>
                 </div>
             </div>

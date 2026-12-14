@@ -72,7 +72,7 @@
     deadlines: @json(old("deadlines", $deadlinesInit)),
     stages: @json(old("stages", $stagesInit)),
     addSlab() { this.slabs.push({ min_value: 0, max_value: "", unit_price: 0, flat_fee: 0 }); },
-    addDoc() { this.documents.push({ name: "", description: "", instructions: "", requirement_type: "mandatory", condition_entity_types: [], accepted_formats_text: "pdf, xlsx, csv, jpg, png", max_file_size_mb: 10, allow_multiple: false, requires_verification: true, track_expiry: false, validity_days: "", due_offset_days: 14 }); },
+    addDoc() { this.documents.push({ name: "", description: "", instructions: "", requirement_type: "mandatory", condition_entity_types: [], accepted_formats_text: "pdf, xlsx, csv, jpg, png", max_file_size_mb: 2, allow_multiple: false, requires_verification: true, track_expiry: false, validity_days: "", due_offset_days: 14 }); },
     addDeadline() { this.deadlines.push({ title: "", deadline_category: "internal_processing", day_type: "calendar", offset_days: 30, is_recurring: true, recurrence_rule: "annual", reminder_days_before: 7 }); },
     addStage() { this.stages.push({ name: "", description: "", default_assignee_id: "", due_offset_days: 7 }); }
 }' class="max-w-6xl mx-auto space-y-5 text-xs">

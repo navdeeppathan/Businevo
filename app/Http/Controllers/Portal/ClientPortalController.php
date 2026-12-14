@@ -139,18 +139,25 @@ class ClientPortalController extends Controller
 
         abort_unless($document->client_id === $client->id && $document->tenant_id === $tenant->id, 403);
 
-        $maxKb = max(1024, ((int) ($document->max_file_size_mb ?: 10)) * 1024);
-        $allowedFormats = collect($document->accepted_formats ?? ['pdf', 'xlsx', 'csv', 'jpg', 'png'])
+        $maxMb = min(2, max(1, (int) ($document->max_file_size_mb ?: 2)));
+        $maxKb = $maxMb * 1024;
+        $allowedArray = collect($document->accepted_formats ?? ['pdf', 'xlsx', 'csv', 'jpg', 'png'])
             ->map(fn ($ext) => strtolower(trim((string) $ext)))
             ->filter()
-            ->implode(',');
+            ->values()
+            ->all();
+        $allowedFormats = implode(',', $allowedArray);
 
         $rules = ['required', 'file', "max:{$maxKb}"];
         if ($allowedFormats !== '') {
             $rules[] = "mimes:{$allowedFormats}";
         }
 
-        $request->validate(['file' => $rules]);
+        $request->validate(['file' => $rules], [
+            'file.required' => 'Please select a document to upload.',
+            'file.max' => "The document must not be larger than {$maxMb} MB.",
+            'file.mimes' => 'Invalid file format. Allowed formats: ' . strtoupper(implode(', ', $allowedArray)) . '.',
+        ]);
 
         $path = $request->file('file')->store("engagement-docs/{$tenant->id}/{$client->id}", 'public');
 
@@ -172,6 +179,19 @@ class ClientPortalController extends Controller
         ]);
 
         return back()->with('success', "Document \"{$document->document_name}\" uploaded successfully.");
+    }
+
+    public function downloadDocument(EngagementDocument $document)
+    {
+        [$portalUser, $client, $tenant] = $this->context();
+
+        abort_unless($document->client_id === $client->id && $document->tenant_id === $tenant->id, 403);
+        abort_if(! $document->file_path || ! \Illuminate\Support\Facades\Storage::disk('public')->exists($document->file_path), 404);
+
+        return \Illuminate\Support\Facades\Storage::disk('public')->response(
+            $document->file_path,
+            basename($document->file_path)
+        );
     }
 
     public function agreements(): View
