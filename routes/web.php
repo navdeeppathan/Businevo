@@ -17,6 +17,8 @@ use App\Http\Controllers\App\SettingsController;
 use App\Http\Controllers\App\TimeLogController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\MarketingController;
+use App\Http\Controllers\Portal\ClientPortalController;
+use App\Http\Controllers\Portal\PortalAuthController;
 use App\Http\Controllers\PublicSignatureController;
 use App\Http\Controllers\ToolsController;
 use Illuminate\Support\Facades\Route;
@@ -66,6 +68,33 @@ Route::post('/forms/public/{slug}', [PublicSignatureController::class, 'submitFo
 Route::get('/portal-qr/{token}', [PublicSignatureController::class, 'showPortalQr'])->name('public.portal.qr');
 
 // --------------------------------------------------------------------------
+// 3B. Authenticated Client Portal (/portal/*)
+// --------------------------------------------------------------------------
+Route::prefix('portal')->name('portal.')->group(function () {
+    Route::get('/login', [PortalAuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [PortalAuthController::class, 'login'])->name('login.submit');
+
+    Route::middleware('auth:client_portal')->group(function () {
+        Route::post('/logout', [PortalAuthController::class, 'logout'])->name('logout');
+        Route::post('/password', [PortalAuthController::class, 'updatePassword'])->name('password.update');
+
+        Route::get('/', [ClientPortalController::class, 'dashboard'])->name('dashboard');
+        Route::get('/services', [ClientPortalController::class, 'services'])->name('services');
+        Route::get('/documents', [ClientPortalController::class, 'documents'])->name('documents');
+        Route::post('/documents/{document}/upload', [ClientPortalController::class, 'uploadDocument'])->name('documents.upload');
+        Route::get('/agreements', [ClientPortalController::class, 'agreements'])->name('agreements');
+        Route::post('/agreements/{letter}/sign', [ClientPortalController::class, 'signAgreement'])->name('agreements.sign');
+        Route::get('/deadlines', [ClientPortalController::class, 'deadlines'])->name('deadlines');
+        Route::get('/invoices', [ClientPortalController::class, 'invoices'])->name('invoices');
+        Route::get('/messages', [ClientPortalController::class, 'messages'])->name('messages');
+        Route::post('/messages', [ClientPortalController::class, 'sendMessage'])->name('messages.send');
+        Route::get('/forms', [ClientPortalController::class, 'forms'])->name('forms');
+        Route::post('/forms/{form}/submit', [ClientPortalController::class, 'submitForm'])->name('forms.submit');
+        Route::get('/profile', [ClientPortalController::class, 'profile'])->name('profile');
+    });
+});
+
+// --------------------------------------------------------------------------
 // 4. Unified Practice Management Workspace (/app/*)
 // --------------------------------------------------------------------------
 Route::middleware('auth')->prefix('app')->name('app.')->group(function () {
@@ -102,6 +131,7 @@ Route::middleware('auth')->prefix('app')->name('app.')->group(function () {
         Route::get('/companies-house/search', [CompaniesHouseController::class, 'search'])->name('ch.search');
         Route::get('/companies-house/company/{companyNumber}', [CompaniesHouseController::class, 'show'])->name('ch.show');
         Route::post('/clients/{client}/refresh-ch', [ClientController::class, 'refreshFromCompaniesHouse'])->name('clients.refresh-ch');
+        Route::post('/clients/{client}/portal-invite', [ClientController::class, 'sendPortalInvite'])->name('clients.portal-invite');
         Route::post('/clients/{client}/engagements', [ClientEngagementController::class, 'store'])->name('clients.engagements.store');
         Route::post('/clients/{client}/engagements/{engagement}/activate', [ClientEngagementController::class, 'activate'])->name('clients.engagements.activate');
         Route::post('/clients/{client}/documents/{document}/upload', [ClientEngagementController::class, 'uploadDocument'])->name('clients.documents.upload');

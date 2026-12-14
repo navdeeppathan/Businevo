@@ -88,8 +88,11 @@ class ClientController extends Controller
         ]);
     }
 
-    public function store(Request $request, \App\Services\EngagementActivator $activator): RedirectResponse
-    {
+    public function store(
+        Request $request,
+        \App\Services\EngagementActivator $activator,
+        \App\Services\ClientPortalProvisioner $portalProvisioner
+    ): RedirectResponse {
         $tenantId = auth()->user()->tenant_id;
 
         $validated = $request->validate([
@@ -194,8 +197,9 @@ class ClientController extends Controller
         ]);
 
         $selectedServiceIds = $validated['service_ids'] ?? [];
+        $createdEngagements = [];
         if (! empty($selectedServiceIds)) {
-            $activator->createFromServices(
+            $createdEngagements = $activator->createFromServices(
                 $client,
                 $selectedServiceIds,
                 $validated['metrics'] ?? [],
@@ -206,8 +210,27 @@ class ClientController extends Controller
             );
         }
 
+        $inviteResult = $portalProvisioner->provisionAndSendWelcome($client, $createdEngagements);
+
+        $flash = "Client {$client->company_name} created"
+            . (! empty($selectedServiceIds) ? ' with ' . count($selectedServiceIds) . ' service engagement(s)' : '')
+            . ($inviteResult ? " and portal login credentials sent to {$client->contact_email}." : '.');
+
         return redirect()->route('app.clients.hub', ['client' => $client->id, 'section' => ! empty($selectedServiceIds) ? 'engagements' : 'overview'])
-            ->with('success', "Client {$client->company_name} created" . (! empty($selectedServiceIds) ? ' with ' . count($selectedServiceIds) . ' service engagement(s).' : '.'));
+            ->with('success', $flash);
+    }
+
+    public function sendPortalInvite(Client $client, \App\Services\ClientPortalProvisioner $portalProvisioner): RedirectResponse
+    {
+        if (empty($client->contact_email)) {
+            return back()->withErrors(['contact_email' => 'Please add a contact email address before sending portal credentials.']);
+        }
+
+        $engagements = $client->engagements()->get()->all();
+        $result = $portalProvisioner->provisionAndSendWelcome($client, $engagements);
+
+        return back()->with('success', "Client portal welcome email & new temporary password sent to {$client->contact_email}."
+            . ($result && ! $result['mail_sent'] ? ' (Logged in Communication timeline — verify SMTP config for live email delivery.)' : ''));
     }
 
     public function refreshFromCompaniesHouse(Client $client, \App\Services\CompaniesHouseService $ch): RedirectResponse

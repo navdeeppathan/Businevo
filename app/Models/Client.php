@@ -174,4 +174,9 @@ class Client extends Model
     {
         return $this->hasMany(EngagementDeadline::class);
     }
+
+    public function portalUser(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(ClientPortalUser::class);
+    }
 }

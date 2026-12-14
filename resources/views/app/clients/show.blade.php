@@ -924,6 +924,14 @@
                 @endif
             </div>
             <div class="flex items-center gap-2">
+                @if($client->contact_email)
+                    <form method="POST" action="{{ route('app.clients.portal-invite', $client) }}" class="inline">
+                        @csrf
+                        <button type="submit" class="px-3.5 py-1.5 rounded-[8px] border border-[#172B4D] text-[#172B4D] hover:bg-[#F7F9FC] font-semibold transition-colors inline-flex items-center gap-1.5">
+                            <i class="fa-regular fa-paper-plane"></i> {{ $client->portalUser ? 'Resend Portal Login' : 'Send Portal Login' }}
+                        </button>
+                    </form>
+                @endif
                 <a href="{{ route('public.portal.qr', $client->portal_qr_token) }}" target="_blank" class="px-3.5 py-1.5 rounded-[8px] border border-[#0F8B8D] text-[#0F8B8D] hover:bg-[#0F8B8D]/5 font-semibold transition-colors">
                     Open Client Portal
                 </a>
