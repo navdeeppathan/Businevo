@@ -109,6 +109,16 @@ class ProposalController extends Controller
             $proposal->deal->update(['stage' => 'proposal_sent', 'probability' => 75]);
         }
 
+        if ($sendNow) {
+            \App\Services\NotificationService::notifyClient(
+                $client,
+                'proposal_sent',
+                'New Proposal & Engagement Letter',
+                "Proposal {$proposal->reference} and Letter of Engagement are ready for your review and e-signature.",
+                route('portal.agreements')
+            );
+        }
+
         return back()->with('success', "Proposal {$proposal->reference} and matching Letter of Engagement generated.");
     }
 
@@ -140,6 +150,14 @@ class ProposalController extends Controller
         if ($validated['type'] === 'disengagement') {
             $letter->client->update(['status' => 'disengaged']);
         }
+
+        \App\Services\NotificationService::notifyClient(
+            $letter->client,
+            'letter_sent',
+            'New Letter Ready for E-Signature',
+            "{$letter->title} ({$letter->reference}) has been sent for your signature.",
+            route('portal.agreements')
+        );
 
         return back()->with('success', "Letter {$letter->reference} created and ready for client e-signature.");
     }

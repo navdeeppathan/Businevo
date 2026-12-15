@@ -66,6 +66,15 @@ class CommunicationAndPortalController extends Controller
                     'scheduled_at' => $validated['scheduled_at'] ?? null,
                     'sent_at' => $scheduled ? null : now(),
                 ]);
+                if (! $scheduled) {
+                    \App\Services\NotificationService::notifyClient(
+                        $client,
+                        'firm_message',
+                        "New Message: {$validated['subject']}",
+                        \Illuminate\Support\Str::limit($body, 120),
+                        route('portal.messages')
+                    );
+                }
             }
 
             return back()->with('success', "Bulk message queued for {$targets->count()} clients.");
@@ -82,6 +91,18 @@ class CommunicationAndPortalController extends Controller
             'scheduled_at' => $validated['scheduled_at'] ?? null,
             'sent_at' => $scheduled ? null : now(),
         ]);
+
+        if (! $scheduled && ! empty($validated['client_id']) && $validated['channel'] !== 'internal_note') {
+            if ($targetClient = Client::find($validated['client_id'])) {
+                \App\Services\NotificationService::notifyClient(
+                    $targetClient,
+                    'firm_message',
+                    "New Message: {$validated['subject']}",
+                    \Illuminate\Support\Str::limit($validated['body'], 120),
+                    route('portal.messages')
+                );
+            }
+        }
 
         return back()->with('success', 'Message saved to client timeline.');
     }
@@ -139,6 +160,16 @@ class CommunicationAndPortalController extends Controller
             'direction' => 'practice_to_client',
             'requires_signature' => $request->boolean('requires_signature'),
         ]);
+
+        if ($targetClient = Client::find($validated['client_id'])) {
+            \App\Services\NotificationService::notifyClient(
+                $targetClient,
+                'shared_file',
+                "New Shared Document: {$validated['title']}",
+                "Your accounting team shared \"{$validated['title']}\" in your portal.",
+                route('portal.documents')
+            );
+        }
 
         return back()->with('success', 'Document published to Client Portal.');
     }

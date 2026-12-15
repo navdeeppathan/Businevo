@@ -67,9 +67,20 @@ class PracticeInsightsController extends Controller
         ));
     }
 
+    public function openNotification(AppNotification $notification): RedirectResponse
+    {
+        abort_unless($notification->audience === AppNotification::AUDIENCE_FIRM, 403);
+
+        if (is_null($notification->read_at)) {
+            $notification->update(['read_at' => now()]);
+        }
+
+        return redirect($notification->link_url ?: route('app.dashboard'));
+    }
+
     public function markNotificationsRead(): RedirectResponse
     {
-        AppNotification::whereNull('read_at')->update(['read_at' => now()]);
+        AppNotification::forFirm()->unread()->update(['read_at' => now()]);
 
         return back()->with('success', 'All notifications marked as read.');
     }

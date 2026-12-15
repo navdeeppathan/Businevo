@@ -212,6 +212,14 @@ class ClientController extends Controller
 
         $inviteResult = $portalProvisioner->provisionAndSendWelcome($client, $createdEngagements);
 
+        \App\Services\NotificationService::notifyClient(
+            $client,
+            'client_onboarded',
+            'Welcome to Your Client Portal',
+            'Your account has been created' . (! empty($selectedServiceIds) ? ' with ' . count($selectedServiceIds) . ' service(s).' : '.'),
+            route('portal.dashboard')
+        );
+
         $flash = "Client {$client->company_name} created"
             . (! empty($selectedServiceIds) ? ' with ' . count($selectedServiceIds) . ' service engagement(s)' : '')
             . ($inviteResult ? " and portal login credentials sent to {$client->contact_email}." : '.');
@@ -228,6 +236,14 @@ class ClientController extends Controller
 
         $engagements = $client->engagements()->get()->all();
         $result = $portalProvisioner->provisionAndSendWelcome($client, $engagements);
+
+        \App\Services\NotificationService::notifyClient(
+            $client,
+            'portal_invite',
+            'Portal Login Credentials Sent',
+            "New portal login credentials were sent to {$client->contact_email}.",
+            route('portal.dashboard')
+        );
 
         return back()->with('success', "Client portal welcome email & new temporary password sent to {$client->contact_email}."
             . ($result && ! $result['mail_sent'] ? ' (Logged in Communication timeline — verify SMTP config for live email delivery.)' : ''));
@@ -261,6 +277,14 @@ class ClientController extends Controller
             'ch_source' => $profile['mode'],
             'ch_last_synced_at' => now(),
         ]);
+
+        \App\Services\NotificationService::notifyClient(
+            $client,
+            'ch_synced',
+            'Company Profile Synced',
+            'Your Companies House details were refreshed by your accounting team.',
+            route('portal.profile')
+        );
 
         return back()->with('success', 'Company details refreshed from Companies House.');
     }
@@ -334,6 +358,14 @@ class ClientController extends Controller
         }
 
         $client->update($validated);
+
+        \App\Services\NotificationService::notifyClient(
+            $client,
+            'profile_updated',
+            'Account Details Updated',
+            'Your accounting team updated your company profile.',
+            route('portal.profile')
+        );
 
         return back()->with('success', 'Client record updated.');
     }

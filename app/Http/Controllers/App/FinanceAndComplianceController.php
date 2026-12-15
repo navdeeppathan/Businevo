@@ -41,7 +41,7 @@ class FinanceAndComplianceController extends Controller
         $subtotal = (float) $validated['subtotal'];
         $vat = $request->boolean('include_vat') ? round($subtotal * 0.20, 2) : 0;
 
-        Invoice::create([
+        $invoice = Invoice::create([
             'client_id' => $validated['client_id'],
             'invoice_number' => 'INV-' . now()->format('Y') . '-' . strtoupper(Str::random(4)),
             'issue_date' => now()->toDateString(),
@@ -54,6 +54,16 @@ class FinanceAndComplianceController extends Controller
             'line_items' => [['description' => $validated['description'], 'amount' => $subtotal]],
         ]);
 
+        if ($invoice->client) {
+            \App\Services\NotificationService::notifyClient(
+                $invoice->client,
+                'invoice_issued',
+                "New Invoice {$invoice->invoice_number}",
+                'An invoice for £' . number_format((float) $invoice->total, 2) . ' (due ' . $invoice->due_date->format('d M Y') . ') has been issued.',
+                route('portal.invoices')
+            );
+        }
+
         return back()->with('success', 'Invoice created and sent.');
     }
 
@@ -63,6 +73,16 @@ class FinanceAndComplianceController extends Controller
             'status' => 'paid',
             'paid_at' => now(),
         ]);
+
+        if ($invoice->client) {
+            \App\Services\NotificationService::notifyClient(
+                $invoice->client,
+                'invoice_paid',
+                "Payment Received: {$invoice->invoice_number}",
+                "Your invoice {$invoice->invoice_number} (£" . number_format((float) $invoice->total, 2) . ") has been marked paid.",
+                route('portal.invoices')
+            );
+        }
 
         return back()->with('success', "Invoice {$invoice->invoice_number} marked as paid.");
     }

@@ -44,6 +44,14 @@ class ClientEngagementController extends Controller
             $request->boolean('activate_immediately', false)
         );
 
+        \App\Services\NotificationService::notifyClient(
+            $client,
+            'engagement_created',
+            'New Service Engagement Added',
+            count($createdEngagements) . ' new service engagement(s) have been added to your account.',
+            route('portal.services')
+        );
+
         return redirect()->route('app.clients.hub', ['client' => $client->id, 'section' => 'engagements'])
             ->with('success', count($createdEngagements) . ' client service engagement(s) created.');
     }
@@ -84,6 +92,14 @@ class ClientEngagementController extends Controller
             'verified_at' => $document->requires_verification ? null : now(),
         ]);
 
+        \App\Services\NotificationService::notifyClient(
+            $client,
+            'document_uploaded_by_firm',
+            "Document Added: {$document->document_name}",
+            "Your accounting team uploaded \"{$document->document_name}\".",
+            route('portal.documents')
+        );
+
         return back()->with('success', "Document \"{$document->document_name}\" uploaded.");
     }
 
@@ -108,6 +124,14 @@ class ClientEngagementController extends Controller
             'rejection_reason' => null,
         ]);
 
+        \App\Services\NotificationService::notifyClient(
+            $client,
+            'document_verified',
+            "Document Verified: {$document->document_name}",
+            "Your uploaded document \"{$document->document_name}\" has been verified.",
+            route('portal.documents')
+        );
+
         return back()->with('success', "Document \"{$document->document_name}\" verified.");
     }
 
@@ -121,6 +145,14 @@ class ClientEngagementController extends Controller
 
         $deadline->update($validated);
 
+        \App\Services\NotificationService::notifyClient(
+            $client,
+            'deadline_extended',
+            "Deadline Extended: {$deadline->title}",
+            "Your deadline has been extended to " . \Carbon\Carbon::parse($validated['extended_due_date'])->format('d M Y') . '.',
+            route('portal.deadlines')
+        );
+
         return back()->with('success', "Deadline \"{$deadline->title}\" extended.");
     }
 
@@ -131,6 +163,14 @@ class ClientEngagementController extends Controller
             'status' => 'completed',
             'completed_at' => now(),
         ]);
+
+        \App\Services\NotificationService::notifyClient(
+            $client,
+            'deadline_completed',
+            "Deadline Completed: {$deadline->title}",
+            "Your compliance deadline \"{$deadline->title}\" has been marked completed.",
+            route('portal.deadlines')
+        );
 
         return back()->with('success', "Deadline \"{$deadline->title}\" marked completed.");
     }

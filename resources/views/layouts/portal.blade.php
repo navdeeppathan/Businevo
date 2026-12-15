@@ -9,7 +9,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="bg-[#F7F9FC] text-[#64748B] font-app antialiased min-h-screen flex" x-data="{ mobileNav: false, passwordModal: {{ ($portalUser->must_change_password ?? false) ? 'true' : 'false' }} }">
+<body class="bg-[#F7F9FC] text-[#64748B] font-app antialiased min-h-screen flex" x-data="{ mobileNav: false, notifMenu: false, passwordModal: {{ ($portalUser->must_change_password ?? false) ? 'true' : 'false' }} }">
 
     {{-- Client Portal Sidebar (#172B4D) --}}
     <aside class="hidden md:flex w-60 m-2 rounded-[12px] bg-[#172B4D] text-white flex-col justify-between py-4 px-3 shrink-0 sticky top-2 h-[calc(100vh-16px)] shadow-md">
@@ -84,7 +84,52 @@
                 <span class="font-bold text-[#172B4D] truncate">{{ $client->company_name }}</span>
                 <span class="hidden sm:inline text-xs text-[#64748B]">&middot; {{ $client->business_type }}</span>
             </div>
-            <div class="flex items-center gap-3 text-xs">
+            @php
+                $portalNotifs = \App\Models\AppNotification::withoutGlobalScope('tenant')->forClient($client->id)->latest()->take(15)->get();
+                $portalUnreadCount = \App\Models\AppNotification::withoutGlobalScope('tenant')->forClient($client->id)->unread()->count();
+            @endphp
+            <div class="flex items-center gap-3 text-xs relative">
+                {{-- Client Portal Notifications Bell --}}
+                <div class="relative">
+                    <button type="button" @click="notifMenu = !notifMenu"
+                            class="px-2.5 py-1.5 rounded-[8px] border border-[#E2E8F0] hover:border-[#0F8B8D] text-[#172B4D] inline-flex items-center gap-1.5 transition" title="Notifications">
+                        <i class="fa-regular fa-bell"></i>
+                        <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold {{ $portalUnreadCount > 0 ? 'bg-[#0F8B8D] text-white' : 'bg-[#F7F9FC] text-[#64748B]' }}">{{ $portalUnreadCount }}</span>
+                    </button>
+
+                    <div x-show="notifMenu" @click.outside="notifMenu = false"
+                         class="absolute right-0 top-10 w-80 sm:w-96 bg-white rounded-[12px] shadow-2xl border border-[#E2E8F0] z-50 overflow-hidden" style="display: none;">
+                        <div class="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between bg-[#F7F9FC]">
+                            <span class="font-bold text-sm text-[#172B4D]">Notifications @if($portalUnreadCount > 0)<span class="ml-1 text-xs font-semibold text-[#0F8B8D]">({{ $portalUnreadCount }} new)</span>@endif</span>
+                            @if($portalUnreadCount > 0)
+                                <form method="POST" action="{{ route('portal.notifications.read') }}">
+                                    @csrf
+                                    <button type="submit" class="text-[11px] font-semibold text-[#0F8B8D] hover:underline">Mark all read</button>
+                                </form>
+                            @endif
+                        </div>
+                        <div class="max-h-80 overflow-y-auto divide-y divide-[#E2E8F0]">
+                            @forelse($portalNotifs as $notif)
+                                <a href="{{ route('portal.notifications.open', $notif) }}"
+                                   class="block px-4 py-3 hover:bg-[#F7F9FC] transition {{ is_null($notif->read_at) ? 'bg-[#0F8B8D]/5' : '' }}">
+                                    <div class="flex items-start gap-2.5">
+                                        <span class="mt-1 w-2 h-2 rounded-full shrink-0 {{ is_null($notif->read_at) ? 'bg-[#0F8B8D]' : 'bg-transparent' }}"></span>
+                                        <div class="min-w-0 flex-1">
+                                            <div class="text-xs font-semibold text-[#172B4D] truncate">{{ $notif->title }}</div>
+                                            @if($notif->body)
+                                                <div class="text-[11px] text-[#64748B] line-clamp-2 mt-0.5">{{ $notif->body }}</div>
+                                            @endif
+                                            <div class="text-[10px] text-[#94A3A8] mt-1">{{ $notif->created_at->diffForHumans() }}</div>
+                                        </div>
+                                    </div>
+                                </a>
+                            @empty
+                                <div class="p-6 text-center text-xs text-[#64748B]">No notifications yet.</div>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
+
                 <span class="hidden sm:inline text-[#64748B]">Signed in as <strong class="text-[#172B4D]">{{ $portalUser->name }}</strong></span>
                 <button type="button" @click="passwordModal = true" class="px-2.5 py-1 rounded border border-[#E2E8F0] text-[#172B4D] hover:border-[#0F8B8D]">Security</button>
             </div>

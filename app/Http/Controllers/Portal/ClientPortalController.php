@@ -168,15 +168,15 @@ class ClientPortalController extends Controller
             'rejection_reason' => null,
         ]);
 
-        AppNotification::create([
-            'tenant_id' => $tenant->id,
-            'user_id' => $client->manager_id,
-            'client_id' => $client->id,
-            'type' => 'document_uploaded',
-            'title' => "Document Uploaded: {$client->company_name}",
-            'body' => "{$client->contact_name} uploaded \"{$document->document_name}\" via Client Portal.",
-            'link_url' => route('app.clients.hub', ['client' => $client->id, 'section' => 'engagements']),
-        ]);
+        \App\Services\NotificationService::notifyFirm(
+            $tenant->id,
+            $client->id,
+            $client->manager_id,
+            'document_uploaded',
+            "Document Uploaded: {$client->company_name}",
+            "{$client->contact_name} uploaded \"{$document->document_name}\" via Client Portal.",
+            route('app.clients.hub', ['client' => $client->id, 'section' => 'engagements'])
+        );
 
         return back()->with('success', "Document \"{$document->document_name}\" uploaded successfully.");
     }
@@ -249,15 +249,15 @@ class ClientPortalController extends Controller
 
         $client->update(['status' => 'active', 'terms_accepted' => true]);
 
-        AppNotification::create([
-            'tenant_id' => $tenant->id,
-            'user_id' => $client->manager_id,
-            'client_id' => $client->id,
-            'type' => 'agreement_signed',
-            'title' => "Agreement Signed: {$client->company_name}",
-            'body' => "{$validated['signed_by']} signed {$letter->reference} in the Client Portal.",
-            'link_url' => route('app.clients.hub', ['client' => $client->id, 'section' => 'proposals']),
-        ]);
+        \App\Services\NotificationService::notifyFirm(
+            $tenant->id,
+            $client->id,
+            $client->manager_id,
+            'agreement_signed',
+            "Agreement Signed: {$client->company_name}",
+            "{$validated['signed_by']} signed {$letter->reference} in the Client Portal.",
+            route('app.clients.hub', ['client' => $client->id, 'section' => 'proposals'])
+        );
 
         return back()->with('success', "Agreement {$letter->reference} signed electronically.");
     }
@@ -326,15 +326,15 @@ class ClientPortalController extends Controller
             'sent_at' => now(),
         ]);
 
-        AppNotification::create([
-            'tenant_id' => $tenant->id,
-            'user_id' => $client->manager_id,
-            'client_id' => $client->id,
-            'type' => 'portal_message',
-            'title' => "New Message from {$client->company_name}",
-            'body' => $validated['subject'],
-            'link_url' => route('app.clients.hub', ['client' => $client->id, 'section' => 'communication']),
-        ]);
+        \App\Services\NotificationService::notifyFirm(
+            $tenant->id,
+            $client->id,
+            $client->manager_id,
+            'portal_message',
+            "New Message from {$client->company_name}",
+            $validated['subject'],
+            route('app.clients.hub', ['client' => $client->id, 'section' => 'communication'])
+        );
 
         return back()->with('success', 'Your message has been sent to your accounting team.');
     }
@@ -374,6 +374,16 @@ class ClientPortalController extends Controller
             'submitted_at' => now(),
         ]);
 
+        \App\Services\NotificationService::notifyFirm(
+            $tenant->id,
+            $client->id,
+            $client->manager_id,
+            'form_submitted',
+            "Form Submitted: {$client->company_name}",
+            "{$client->contact_name} submitted \"{$form->title}\" via Client Portal.",
+            route('app.clients.hub', ['client' => $client->id, 'section' => 'portal'])
+        );
+
         return back()->with('success', "Form \"{$form->title}\" submitted securely.");
     }
 
@@ -382,5 +392,35 @@ class ClientPortalController extends Controller
         [$portalUser, $client, $tenant] = $this->context();
 
         return view('portal.profile', compact('portalUser', 'client', 'tenant'));
+    }
+
+    public function openNotification(AppNotification $notification): RedirectResponse
+    {
+        [$portalUser, $client, $tenant] = $this->context();
+
+        abort_unless(
+            $notification->client_id === $client->id
+            && $notification->tenant_id === $tenant->id
+            && $notification->audience === AppNotification::AUDIENCE_CLIENT,
+            403
+        );
+
+        if (is_null($notification->read_at)) {
+            $notification->update(['read_at' => now()]);
+        }
+
+        return redirect($notification->link_url ?: route('portal.dashboard'));
+    }
+
+    public function markNotificationsRead(): RedirectResponse
+    {
+        [$portalUser, $client, $tenant] = $this->context();
+
+        AppNotification::withoutGlobalScope('tenant')
+            ->forClient($client->id)
+            ->unread()
+            ->update(['read_at' => now()]);
+
+        return back()->with('success', 'All notifications marked as read.');
     }
 }

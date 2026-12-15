@@ -92,6 +92,8 @@ Route::prefix('portal')->name('portal.')->group(function () {
         Route::get('/forms', [ClientPortalController::class, 'forms'])->name('forms');
         Route::post('/forms/{form}/submit', [ClientPortalController::class, 'submitForm'])->name('forms.submit');
         Route::get('/profile', [ClientPortalController::class, 'profile'])->name('profile');
+        Route::get('/notifications/{notification}/open', [ClientPortalController::class, 'openNotification'])->name('notifications.open');
+        Route::post('/notifications/read', [ClientPortalController::class, 'markNotificationsRead'])->name('notifications.read');
     });
 });
 
@@ -121,6 +123,7 @@ Route::middleware('auth')->prefix('app')->name('app.')->group(function () {
 
     Route::get('/deadlines', [PracticeInsightsController::class, 'deadlines'])->name('deadlines.index');
     Route::get('/reports', [PracticeInsightsController::class, 'reports'])->name('reports.index');
+    Route::get('/notifications/{notification}/open', [PracticeInsightsController::class, 'openNotification'])->name('notifications.open');
     Route::post('/notifications/read', [PracticeInsightsController::class, 'markNotificationsRead'])->name('notifications.read');
 
     Route::middleware('module:clients')->group(function () {

@@ -272,16 +272,24 @@ class EngagementActivator
                 ]);
             }
 
-            // 4. Create Notification
-            AppNotification::create([
-                'tenant_id' => $engagement->tenant_id,
-                'user_id' => $primaryAssignee ?: auth()->id(),
-                'client_id' => $client->id,
-                'type' => 'engagement_activated',
-                'title' => "Engagement Activated: {$client->company_name}",
-                'body' => "{$engagement->service_name} ({$engagement->reference}) is active with generated documents, deadlines, and tasks.",
-                'link_url' => route('app.clients.hub', ['client' => $client->id, 'section' => 'engagements']),
-            ]);
+            // 4. Create Notifications (Firm + Client)
+            NotificationService::notifyFirm(
+                $engagement->tenant_id,
+                $client->id,
+                $primaryAssignee ?: auth()->id(),
+                'engagement_activated',
+                "Engagement Activated: {$client->company_name}",
+                "{$engagement->service_name} ({$engagement->reference}) is active with generated documents, deadlines, and tasks.",
+                route('app.clients.hub', ['client' => $client->id, 'section' => 'engagements'])
+            );
+
+            NotificationService::notifyClient(
+                $client,
+                'engagement_activated',
+                "Service Activated: {$engagement->service_name}",
+                "Your {$engagement->service_name} engagement ({$engagement->reference}) is now active. Check your required documents and deadlines.",
+                route('portal.documents')
+            );
 
             return $engagement->fresh(['documents', 'deadlines']);
         });

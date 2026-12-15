@@ -70,6 +70,18 @@ class PortalAuthController extends Controller
             'must_change_password' => false,
         ]);
 
+        if ($portalUser->client) {
+            \App\Services\NotificationService::notifyFirm(
+                $portalUser->tenant_id,
+                $portalUser->client_id,
+                $portalUser->client->manager_id,
+                'portal_password_updated',
+                "Portal Password Updated: {$portalUser->client->company_name}",
+                "{$portalUser->name} updated their Client Portal password.",
+                route('app.clients.hub', ['client' => $portalUser->client_id, 'section' => 'overview'])
+            );
+        }
+
         return back()->with('success', 'Your password has been updated.');
     }
 }

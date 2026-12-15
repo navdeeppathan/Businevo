@@ -56,6 +56,16 @@ class JobController extends Controller
 
         $job = PracticeJob::create($validated);
 
+        if ($job->client) {
+            \App\Services\NotificationService::notifyClient(
+                $job->client,
+                'job_created',
+                "Work Scheduled: {$job->title}",
+                "Your accounting team created task \"{$job->title}\".",
+                route('portal.services')
+            );
+        }
+
         if ($job->workflow_id) {
             $workflow = Workflow::find($job->workflow_id);
             foreach ($workflow->default_checklists ?? [] as $idx => $label) {
@@ -80,6 +90,17 @@ class JobController extends Controller
             'phase' => $validated['phase'],
             'completed_at' => $validated['phase'] === 'completed' ? now() : null,
         ]);
+
+        if ($job->client) {
+            $phaseLabel = PracticeJob::PHASES[$job->phase] ?? ucfirst($job->phase);
+            \App\Services\NotificationService::notifyClient(
+                $job->client,
+                'job_updated',
+                "Work Update: {$job->title}",
+                "Status updated to {$phaseLabel}.",
+                route('portal.services')
+            );
+        }
 
         return back()->with('success', 'Job phase updated.');
     }

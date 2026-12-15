@@ -4,7 +4,8 @@
     $initials = collect(explode(' ', $user->name))->map(fn ($p) => strtoupper(substr($p, 0, 1)))->take(2)->implode('');
     $runningTimer = \App\Models\TimeLog::where('user_id', $user->id)->where('is_running', true)->latest()->first();
     $automationsCount = \App\Models\AutomationRule::where('is_active', true)->count();
-    $unreadNotifCount = \App\Models\AppNotification::whereNull('read_at')->count();
+    $unreadNotifCount = \App\Models\AppNotification::forFirm()->unread()->count();
+    $recentNotifs = \App\Models\AppNotification::forFirm()->latest()->take(15)->get();
 @endphp
 <!DOCTYPE html>
 <html lang="en">
@@ -21,6 +22,7 @@
       x-data="{
           newMenu: false,
           timerMenu: false,
+          notifMenu: false,
           quickTimerForm: false,
           profileMenu: false,
           searchOpen: false,
@@ -254,11 +256,47 @@
                     <span class="px-1.5 py-0.5 rounded-full bg-[#CCFBF1] text-[#0F766E] text-[10px] font-semibold">0</span>
                     <i class="fa-solid fa-chevron-down text-[9px] opacity-60"></i>
                 </a>
-                <a href="{{ route('app.jobs.index') }}" class="px-2 py-1 text-[#526568] hover:text-[#0F766E] inline-flex items-center gap-1.5 transition" title="Notifications">
-                    <i class="fa-regular fa-bell"></i>
-                    <span class="px-1.5 py-0.5 rounded-full bg-[#CCFBF1] text-[#0F766E] text-[10px] font-semibold">0</span>
-                    <i class="fa-solid fa-chevron-down text-[9px] opacity-60"></i>
-                </a>
+                {{-- Notifications Bell Dropdown --}}
+                <div class="relative">
+                    <button type="button" @click="notifMenu = !notifMenu"
+                            class="px-2 py-1 text-[#526568] hover:text-[#0F766E] inline-flex items-center gap-1.5 transition" title="Notifications">
+                        <i class="fa-regular fa-bell"></i>
+                        <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold {{ $unreadNotifCount > 0 ? 'bg-[#0F766E] text-white' : 'bg-[#CCFBF1] text-[#0F766E]' }}">{{ $unreadNotifCount }}</span>
+                        <i class="fa-solid fa-chevron-down text-[9px] opacity-60"></i>
+                    </button>
+
+                    <div x-show="notifMenu" @click.outside="notifMenu = false"
+                         class="absolute right-0 top-10 w-80 sm:w-96 bg-white rounded-[12px] shadow-2xl border border-[#E2E8F0] z-50 overflow-hidden" style="display: none;">
+                        <div class="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between bg-[#F4F8F8]">
+                            <span class="font-bold text-sm text-[#163A3A]">Notifications @if($unreadNotifCount > 0)<span class="ml-1 text-xs font-semibold text-[#0F766E]">({{ $unreadNotifCount }} new)</span>@endif</span>
+                            @if($unreadNotifCount > 0)
+                                <form method="POST" action="{{ route('app.notifications.read') }}">
+                                    @csrf
+                                    <button type="submit" class="text-[11px] font-semibold text-[#0F766E] hover:underline">Mark all read</button>
+                                </form>
+                            @endif
+                        </div>
+                        <div class="max-h-80 overflow-y-auto divide-y divide-[#E2E8F0]">
+                            @forelse($recentNotifs as $notif)
+                                <a href="{{ route('app.notifications.open', $notif) }}"
+                                   class="block px-4 py-3 hover:bg-[#F4F8F8] transition {{ is_null($notif->read_at) ? 'bg-[#CCFBF1]/20' : '' }}">
+                                    <div class="flex items-start gap-2.5">
+                                        <span class="mt-1 w-2 h-2 rounded-full shrink-0 {{ is_null($notif->read_at) ? 'bg-[#0F766E]' : 'bg-transparent' }}"></span>
+                                        <div class="min-w-0 flex-1">
+                                            <div class="text-xs font-semibold text-[#163A3A] truncate">{{ $notif->title }}</div>
+                                            @if($notif->body)
+                                                <div class="text-[11px] text-[#526568] line-clamp-2 mt-0.5">{{ $notif->body }}</div>
+                                            @endif
+                                            <div class="text-[10px] text-[#94A3A8] mt-1">{{ $notif->created_at->diffForHumans() }}</div>
+                                        </div>
+                                    </div>
+                                </a>
+                            @empty
+                                <div class="p-6 text-center text-xs text-[#94A3A8]">No notifications yet.</div>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
 
                 {{-- Search Icon --}}
                 <button @click="searchOpen = true; $nextTick(() => $refs.globalSearchInput?.focus())" class="p-1.5 text-[#526568] hover:text-[#0F766E] transition" title="Search active clients & prospects">
