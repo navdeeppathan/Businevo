@@ -71,10 +71,17 @@
                 <input type="text" name="name" required placeholder="Full Name" class="px-3 py-2 rounded border border-[#E2E8F0]">
                 <input type="email" name="email" required placeholder="Email" class="px-3 py-2 rounded border border-[#E2E8F0]">
                 <select name="role" class="px-3 py-2 rounded border border-[#E2E8F0] bg-white">
-                    <option value="staff">Staff</option>
-                    <option value="admin">Admin</option>
+                    @foreach(\App\Models\User::ROLES as $rKey => $rLabel)
+                        <option value="{{ $rKey }}">{{ $rLabel }}</option>
+                    @endforeach
                 </select>
                 <input type="password" name="password" required placeholder="Password (min 8)" class="px-3 py-2 rounded border border-[#E2E8F0]">
+                <select name="approval_level" class="px-3 py-2 rounded border border-[#E2E8F0] bg-white">
+                    <option value="1">Approval Level 1 (Preparer)</option>
+                    <option value="2">Approval Level 2 (Manager Review)</option>
+                    <option value="3">Approval Level 3 (Partner Final)</option>
+                </select>
+                <input type="number" step="0.01" min="0" name="hourly_cost_rate" value="35.00" placeholder="Cost Rate (£/hr)" class="px-3 py-2 rounded border border-[#E2E8F0]">
                 <button type="submit" class="col-span-2 py-2 rounded-[8px] bg-[#0F766E] hover:bg-[#0D9488] text-white font-semibold transition-colors inline-flex items-center justify-center gap-1.5">
                     <i class="fa-solid fa-plus text-[10px]"></i> Add Team Member
                 </button>
@@ -112,13 +119,32 @@
                         <div class="font-appMono text-[10px] text-[#94A3A8] uppercase">{{ $int->category }}</div>
                         <div class="font-semibold text-sm text-[#163A3A] mt-0.5">{{ $int->name }}</div>
                         <p class="text-[#526568] mt-1">{{ $int->description }}</p>
+                        @if($int->last_synced_at)
+                            <div class="text-[10px] text-[#0F766E] mt-1 font-appMono">Synced {{ $int->last_synced_at->diffForHumans() }}</div>
+                        @endif
                     </div>
-                    <form method="POST" action="{{ route('app.settings.integrations.toggle', $int) }}">
-                        @csrf
-                        <button type="submit" class="w-full py-1.5 rounded-[6px] font-semibold transition-colors {{ $int->is_connected ? 'bg-[#CCFBF1] text-[#0F766E]' : 'bg-[#F4F8F8] border border-[#E2E8F0] text-[#526568] hover:border-[#0F766E] hover:text-[#0F766E]' }}">
-                            {{ $int->is_connected ? 'Connected (Disconnect)' : 'Connect' }}
-                        </button>
-                    </form>
+                    <div class="space-y-2">
+                        @if(in_array($int->key, ['xero', 'quickbooks', 'freeagent'], true))
+                            <form method="POST" action="{{ route('app.settings.integrations.configure', $int) }}" class="space-y-1.5 text-[11px]">
+                                @csrf
+                                <input type="text" name="client_id" value="{{ $int->config['client_id'] ?? '' }}" placeholder="OAuth Client ID" class="w-full px-2 py-1 rounded border border-[#E2E8F0]">
+                                <input type="password" name="client_secret" placeholder="{{ !empty($int->config['client_secret']) ? '•••••••• (saved)' : 'OAuth Client Secret' }}" class="w-full px-2 py-1 rounded border border-[#E2E8F0]">
+                                <button type="submit" class="w-full py-1 rounded border border-[#E2E8F0] text-[#163A3A] hover:border-[#0F766E] font-semibold">Save API Keys</button>
+                            </form>
+                            <form method="POST" action="{{ route('app.settings.integrations.sync', $int) }}">
+                                @csrf
+                                <button type="submit" class="w-full py-1.5 rounded-[6px] bg-[#0F766E] hover:bg-[#0D9488] text-white font-semibold transition-colors">
+                                    <i class="fa-solid fa-rotate mr-1"></i> Sync Two-Way Now
+                                </button>
+                            </form>
+                        @endif
+                        <form method="POST" action="{{ route('app.settings.integrations.toggle', $int) }}">
+                            @csrf
+                            <button type="submit" class="w-full py-1.5 rounded-[6px] font-semibold transition-colors {{ $int->is_connected ? 'bg-[#CCFBF1] text-[#0F766E]' : 'bg-[#F4F8F8] border border-[#E2E8F0] text-[#526568] hover:border-[#0F766E] hover:text-[#0F766E]' }}">
+                                {{ $int->is_connected ? 'Connected (Disconnect)' : 'Connect' }}
+                            </button>
+                        </form>
+                    </div>
                 </div>
             @endforeach
         </div>

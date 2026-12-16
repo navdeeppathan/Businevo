@@ -114,6 +114,14 @@ class CommunicationAndPortalController extends Controller
         return back()->with('success', "Automation '{$rule->name}' " . ($rule->is_active ? 'enabled' : 'paused') . '.');
     }
 
+    public function runAutomationsNow(): RedirectResponse
+    {
+        \Illuminate\Support\Facades\Artisan::call('practice:run-automations');
+        $output = trim(\Illuminate\Support\Facades\Artisan::output());
+
+        return back()->with('success', $output ?: 'Automated reminders and recurring job scheduler executed.');
+    }
+
     public function storeAutomation(Request $request): RedirectResponse
     {
         $validated = $request->validate([

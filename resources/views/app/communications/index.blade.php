@@ -43,7 +43,13 @@
         </div>
 
         <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-6 space-y-3 shadow-sm">
-            <h2 class="font-semibold text-[#163A3A]">Automation Rules</h2>
+            <div class="flex items-center justify-between gap-2">
+                <h2 class="font-semibold text-[#163A3A]">Automation Rules</h2>
+                <form method="POST" action="{{ route('app.automations.run') }}">
+                    @csrf
+                    <button type="submit" class="px-3 py-1.5 rounded-[6px] bg-[#0F766E] hover:bg-[#0D9488] text-white text-[11px] font-semibold">Run Reminders Now</button>
+                </form>
+            </div>
             @foreach($rules as $rule)
                 <div class="p-3 rounded border border-[#E2E8F0] flex items-center justify-between gap-3 text-xs">
                     <div>

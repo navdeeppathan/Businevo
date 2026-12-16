@@ -28,6 +28,9 @@
             <a href="{{ route('app.jobs.index') }}" class="px-2 text-[#526568] hover:text-[#163A3A]">Reset</a>
         </form>
         <div class="flex gap-2">
+            <a href="{{ route('app.jobs.calendar') }}" class="px-3.5 py-2 rounded-[8px] border border-[#0F766E] text-[#0F766E] hover:bg-[#CCFBF1]/30 font-semibold text-xs transition-colors inline-flex items-center gap-1.5">
+                <i class="fa-regular fa-calendar"></i> Calendar
+            </a>
             <a href="{{ route('app.workflows.index') }}" class="px-3.5 py-2 rounded-[8px] border border-[#E2E8F0] text-[#526568] hover:bg-[#F4F8F8] text-xs font-semibold transition-colors">Workflows</a>
             <button @click="showNew = !showNew" class="px-4 py-2 rounded-[8px] bg-[#0F766E] hover:bg-[#0D9488] text-white text-xs font-semibold transition-colors inline-flex items-center gap-1.5">
                 <i class="fa-solid fa-plus"></i> Add Job
@@ -127,6 +130,27 @@
                                 @endforeach
                             </select>
                         </form>
+
+                        <div class="pt-1 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-1 text-[10px]">
+                            <span class="px-1.5 py-0.5 rounded font-semibold {{ $job->approval_status === 'approved' ? 'bg-[#0F766E]/10 text-[#0F766E]' : ($job->approval_status === 'l1_approved' ? 'bg-blue-50 text-blue-700' : ($job->approval_status === 'rejected' ? 'bg-red-50 text-red-700' : 'bg-slate-100 text-slate-600')) }}">
+                                {{ $job->approval_status === 'approved' ? 'L2 Approved' : ($job->approval_status === 'l1_approved' ? 'L1 Reviewed' : ($job->approval_status === 'rejected' ? 'Returned' : 'Unreviewed')) }}
+                            </span>
+                            <div class="flex items-center gap-1">
+                                @if(in_array($job->approval_status, ['none', 'rejected', null], true) && auth()->user()->canApproveLevel(1))
+                                    <form method="POST" action="{{ route('app.jobs.approve', $job) }}">
+                                        @csrf @method('PATCH')
+                                        <input type="hidden" name="decision" value="l1_approve">
+                                        <button type="submit" class="px-1.5 py-0.5 rounded bg-blue-600 text-white font-semibold">L1 Review</button>
+                                    </form>
+                                @elseif($job->approval_status === 'l1_approved' && auth()->user()->canApproveLevel(2))
+                                    <form method="POST" action="{{ route('app.jobs.approve', $job) }}">
+                                        @csrf @method('PATCH')
+                                        <input type="hidden" name="decision" value="l2_approve">
+                                        <button type="submit" class="px-1.5 py-0.5 rounded bg-[#0F766E] text-white font-semibold">L2 Approve</button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
                     </div>
                 @endforeach
             </div>

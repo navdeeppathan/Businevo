@@ -104,17 +104,27 @@ class SettingsController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'unique:users,email'],
-            'role' => ['required', 'in:admin,staff'],
+            'role' => ['required', 'in:' . implode(',', array_keys(User::ROLES))],
+            'approval_level' => ['nullable', 'integer', 'in:1,2,3'],
+            'hourly_cost_rate' => ['nullable', 'numeric', 'min:0'],
             'office_id' => ['nullable', 'exists:offices,id'],
             'job_title' => ['nullable', 'string', 'max:120'],
             'password' => ['required', 'string', 'min:8'],
         ]);
+
+        $defaultLevel = match ($validated['role']) {
+            'owner' => 3,
+            'manager', 'admin' => 2,
+            default => 1,
+        };
 
         User::create([
             'tenant_id' => auth()->user()->tenant_id,
             'name' => $validated['name'],
             'email' => $validated['email'],
             'role' => $validated['role'],
+            'approval_level' => (int) ($validated['approval_level'] ?? $defaultLevel),
+            'hourly_cost_rate' => (float) ($validated['hourly_cost_rate'] ?? 35.00),
             'office_id' => $validated['office_id'] ?? null,
             'job_title' => $validated['job_title'] ?? null,
             'password' => Hash::make($validated['password']),
@@ -165,5 +175,28 @@ class SettingsController extends Controller
         ]);
 
         return back()->with('success', "{$integration->name} " . ($next ? 'connected' : 'disconnected') . '.');
+    }
+
+    public function configureIntegration(Request $request, Integration $integration): RedirectResponse
+    {
+        $validated = $request->validate([
+            'client_id' => ['nullable', 'string', 'max:200'],
+            'client_secret' => ['nullable', 'string', 'max:200'],
+            'realm_id' => ['nullable', 'string', 'max:120'],
+            'access_token' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $integration->update([
+            'config' => array_merge($integration->config ?? [], array_filter($validated, fn ($v) => $v !== null && $v !== '')),
+        ]);
+
+        return back()->with('success', "{$integration->name} credentials updated.");
+    }
+
+    public function syncIntegration(Integration $integration, \App\Services\AccountingSyncService $sync): RedirectResponse
+    {
+        $result = $sync->sync($integration);
+
+        return back()->with('success', $result['message']);
     }
 }

@@ -38,6 +38,23 @@
                 <label class="flex items-center gap-2 text-[#526568]"><input type="checkbox" name="include_vat" value="1" checked class="accent-[#0F766E]"> Add 20% VAT</label>
                 <button type="submit" class="w-full py-2.5 rounded-[8px] bg-[#0F766E] hover:bg-[#0D9488] text-white font-semibold transition-colors">Issue Invoice</button>
             </form>
+
+            @if(isset($unbilledClients) && $unbilledClients->count() > 0)
+                <div class="pt-4 border-t border-[#E2E8F0] space-y-2.5">
+                    <h3 class="font-semibold text-[#163A3A] text-xs">Bill Unbilled Time Logs (T&amp;M)</h3>
+                    <form method="POST" action="{{ route('app.invoicing.from-time-logs') }}" class="space-y-2 text-xs">
+                        @csrf
+                        <select name="client_id" required class="w-full px-3 py-2 rounded border border-[#E2E8F0] bg-white">
+                            @foreach($unbilledClients as $uc)
+                                @php $unbilledAmt = $uc->timeLogs->sum(fn($t) => ($t->duration_minutes / 60) * $t->hourly_rate); @endphp
+                                <option value="{{ $uc->id }}">{{ $uc->company_name }} ({{ $uc->timeLogs->count() }} logs · &pound;{{ number_format($unbilledAmt, 2) }})</option>
+                            @endforeach
+                        </select>
+                        <label class="flex items-center gap-2 text-[#526568]"><input type="checkbox" name="include_vat" value="1" checked class="accent-[#0F766E]"> Add 20% VAT</label>
+                        <button type="submit" class="w-full py-2 rounded-[8px] bg-[#172B4D] hover:bg-[#0F766E] text-white font-semibold transition-colors">Convert Time Logs to Invoice</button>
+                    </form>
+                </div>
+            @endif
         </div>
 
         <div class="lg:col-span-8 bg-white rounded-[12px] border border-[#E2E8F0] overflow-x-auto shadow-sm">

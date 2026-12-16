@@ -56,16 +56,44 @@
     </div>
 
     <div class="lg:col-span-7 space-y-4">
-        <div class="grid grid-cols-2 gap-4">
-            <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-5 shadow-sm">
-                <div class="text-xs font-appMono text-[#94A3A8]">TOTAL LOGGED</div>
-                <div class="text-2xl font-bold text-[#163A3A] mt-1">{{ number_format($totalMinutes / 60, 1) }} hrs</div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-4 shadow-sm">
+                <div class="text-[10px] font-appMono text-[#94A3A8]">TOTAL LOGGED</div>
+                <div class="text-xl font-bold text-[#163A3A] mt-1">{{ number_format($totalMinutes / 60, 1) }} hrs</div>
             </div>
-            <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-5 shadow-sm">
-                <div class="text-xs font-appMono text-[#94A3A8]">BILLABLE VALUE</div>
-                <div class="text-2xl font-bold text-[#0F766E] mt-1">&pound;{{ number_format($billableValue, 2) }}</div>
+            <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-4 shadow-sm">
+                <div class="text-[10px] font-appMono text-[#94A3A8]">BILLABLE VALUE</div>
+                <div class="text-xl font-bold text-[#0F766E] mt-1">&pound;{{ number_format($billableValue, 2) }}</div>
+            </div>
+            <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-4 shadow-sm">
+                <div class="text-[10px] font-appMono text-[#94A3A8]">STAFF COST</div>
+                <div class="text-xl font-bold text-[#526568] mt-1">&pound;{{ number_format($internalCost ?? 0, 2) }}</div>
+            </div>
+            <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-4 shadow-sm">
+                <div class="text-[10px] font-appMono text-[#94A3A8]">GROSS MARGIN</div>
+                <div class="text-xl font-bold {{ ($grossMargin ?? 0) >= 0 ? 'text-[#0F766E]' : 'text-red-600' }} mt-1">&pound;{{ number_format($grossMargin ?? 0, 2) }}</div>
             </div>
         </div>
+
+        @if(isset($staffProfitability) && $staffProfitability->count() > 0)
+            <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-4 shadow-sm">
+                <h3 class="font-semibold text-[#163A3A] text-xs mb-2">Staff Profitability Breakdown</h3>
+                <div class="grid sm:grid-cols-2 gap-2 text-xs">
+                    @foreach($staffProfitability as $sp)
+                        <div class="p-2.5 rounded-[8px] bg-[#F4F8F8] border border-[#E2E8F0] flex items-center justify-between">
+                            <div>
+                                <div class="font-semibold text-[#163A3A]">{{ $sp['name'] }}</div>
+                                <div class="text-[10px] text-[#526568]">{{ $sp['hours'] }}h &middot; Cost &pound;{{ number_format($sp['cost'], 2) }}</div>
+                            </div>
+                            <div class="text-right font-appMono">
+                                <div class="font-bold text-[#0F766E]">&pound;{{ number_format($sp['billable'], 2) }}</div>
+                                <div class="text-[10px] {{ $sp['margin'] >= 0 ? 'text-[#0F766E]' : 'text-red-600' }}">Margin &pound;{{ number_format($sp['margin'], 2) }}</div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
 
         <div class="bg-white rounded-[12px] border border-[#E2E8F0] overflow-x-auto shadow-sm">
             <table class="w-full text-left text-xs">

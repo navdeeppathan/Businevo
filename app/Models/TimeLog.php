@@ -21,6 +21,8 @@ class TimeLog extends Model
         'ended_at',
         'duration_minutes',
         'is_billable',
+        'is_invoiced',
+        'invoice_id',
         'hourly_rate',
         'is_running',
     ];
@@ -29,9 +31,15 @@ class TimeLog extends Model
         'started_at' => 'datetime',
         'ended_at' => 'datetime',
         'is_billable' => 'boolean',
+        'is_invoiced' => 'boolean',
         'hourly_rate' => 'decimal:2',
         'is_running' => 'boolean',
     ];
+
+    public function invoice(): BelongsTo
+    {
+        return $this->belongsTo(Invoice::class);
+    }
 
     public function user(): BelongsTo
     {

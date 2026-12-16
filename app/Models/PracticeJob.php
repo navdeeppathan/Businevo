@@ -29,6 +29,11 @@ class PracticeJob extends Model
         'assigned_to',
         'title',
         'phase',
+        'approval_status',
+        'l1_approved_by',
+        'l1_approved_at',
+        'l2_approved_by',
+        'l2_approved_at',
         'priority',
         'due_date',
         'budget_minutes',
@@ -42,7 +47,19 @@ class PracticeJob extends Model
     protected $casts = [
         'due_date' => 'date',
         'completed_at' => 'datetime',
+        'l1_approved_at' => 'datetime',
+        'l2_approved_at' => 'datetime',
     ];
+
+    public function l1Approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'l1_approved_by');
+    }
+
+    public function l2Approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'l2_approved_by');
+    }
 
     public function client(): BelongsTo
     {

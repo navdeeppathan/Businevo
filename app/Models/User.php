@@ -13,12 +13,24 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
 
+    public const ROLES = [
+        'owner' => 'Owner / Partner',
+        'manager' => 'Manager',
+        'accountant' => 'Accountant',
+        'jr_accountant' => 'Jr. Accountant',
+        'bookkeeper' => 'Bookkeeper',
+        'admin' => 'Practice Admin',
+        'staff' => 'General Staff',
+    ];
+
     protected $fillable = [
         'tenant_id',
         'name',
         'email',
         'password',
         'role',
+        'approval_level',
+        'hourly_cost_rate',
         'office_id',
         'job_title',
         'phone',
@@ -36,6 +48,8 @@ class User extends Authenticatable
     protected $casts = [
         'email_verified_at' => 'datetime',
         'is_active' => 'boolean',
+        'approval_level' => 'integer',
+        'hourly_cost_rate' => 'decimal:2',
         'module_overrides' => 'array',
         'last_login_at' => 'datetime',
     ];
@@ -58,6 +72,19 @@ class User extends Authenticatable
     public function assignedJobs(): HasMany
     {
         return $this->hasMany(PracticeJob::class, 'assigned_to');
+    }
+
+    public function canApproveLevel(int $level): bool
+    {
+        if ($this->role === 'owner') {
+            return true;
+        }
+
+        if ((int) ($this->approval_level ?? 1) >= $level) {
+            return true;
+        }
+
+        return $level === 1 && in_array($this->role, ['manager', 'admin'], true);
     }
 
     /**

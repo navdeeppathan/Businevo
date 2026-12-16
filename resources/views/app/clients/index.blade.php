@@ -38,6 +38,9 @@
             <a href="{{ route('app.clients.create') }}" class="px-3.5 py-2 rounded-[6px] bg-[#0F8B8D] hover:bg-[#0c7476] text-white font-semibold inline-flex items-center gap-1.5 transition-colors">
                 <i class="fa-solid fa-plus"></i> New client
             </a>
+            <a href="{{ route('app.clients.import') }}" class="px-3 py-2 rounded-[6px] bg-white border border-[#0F766E] text-[#0F766E] hover:bg-[#CCFBF1]/30 font-semibold inline-flex items-center gap-1.5 transition-colors">
+                <i class="fa-solid fa-file-import"></i> Bulk Import CSV
+            </a>
             <a href="{{ route('app.communications.index') }}" class="px-3 py-2 rounded-[6px] bg-white border border-[#0F766E] text-[#0F766E] font-medium inline-flex items-center gap-1.5">
                 <i class="fa-regular fa-comment-dots"></i> Message <i class="fa-solid fa-chevron-down text-[9px]"></i>
             </a>

@@ -131,6 +131,9 @@ Route::middleware('auth')->prefix('app')->name('app.')->group(function () {
         Route::get('/clients/all', [ClientController::class, 'index'])->name('clients.all');
         Route::get('/clients/quick-search', [ClientController::class, 'quickSearch'])->name('clients.quick-search');
         Route::get('/clients/add', [ClientController::class, 'create'])->name('clients.create');
+        Route::get('/clients/import', [\App\Http\Controllers\App\ClientBulkImportController::class, 'index'])->name('clients.import');
+        Route::get('/clients/import/template', [\App\Http\Controllers\App\ClientBulkImportController::class, 'template'])->name('clients.import.template');
+        Route::post('/clients/import', [\App\Http\Controllers\App\ClientBulkImportController::class, 'store'])->name('clients.import.store');
         Route::post('/clients', [ClientController::class, 'store'])->name('clients.store');
         Route::get('/companies-house/search', [CompaniesHouseController::class, 'search'])->name('ch.search');
         Route::get('/companies-house/company/{companyNumber}', [CompaniesHouseController::class, 'show'])->name('ch.show');
@@ -164,8 +167,10 @@ Route::middleware('auth')->prefix('app')->name('app.')->group(function () {
 
     Route::middleware('module:jobs')->group(function () {
         Route::get('/jobs', [JobController::class, 'index'])->name('jobs.index');
+        Route::get('/jobs/calendar', [JobController::class, 'calendar'])->name('jobs.calendar');
         Route::post('/jobs', [JobController::class, 'store'])->name('jobs.store');
         Route::patch('/jobs/{job}/phase', [JobController::class, 'updatePhase'])->name('jobs.phase');
+        Route::patch('/jobs/{job}/approve', [JobController::class, 'approve'])->name('jobs.approve');
         Route::post('/checklists/{checklist}/toggle', [JobController::class, 'toggleChecklist'])->name('checklists.toggle');
         Route::get('/workflows', [JobController::class, 'workflows'])->name('workflows.index');
         Route::post('/workflows', [JobController::class, 'storeWorkflow'])->name('workflows.store');
@@ -182,6 +187,7 @@ Route::middleware('auth')->prefix('app')->name('app.')->group(function () {
     Route::middleware('module:invoicing')->group(function () {
         Route::get('/invoicing', [FinanceAndComplianceController::class, 'invoicing'])->name('invoicing.index');
         Route::post('/invoicing', [FinanceAndComplianceController::class, 'storeInvoice'])->name('invoicing.store');
+        Route::post('/invoicing/from-time-logs', [FinanceAndComplianceController::class, 'billTimeLogs'])->name('invoicing.from-time-logs');
         Route::post('/invoicing/{invoice}/paid', [FinanceAndComplianceController::class, 'markPaid'])->name('invoicing.paid');
     });
 
@@ -193,6 +199,7 @@ Route::middleware('auth')->prefix('app')->name('app.')->group(function () {
         Route::get('/communications', [CommunicationAndPortalController::class, 'communications'])->name('communications.index');
         Route::post('/communications/send', [CommunicationAndPortalController::class, 'sendMessage'])->name('communications.send');
         Route::post('/automations', [CommunicationAndPortalController::class, 'storeAutomation'])->name('automations.store');
+        Route::post('/automations/run', [CommunicationAndPortalController::class, 'runAutomationsNow'])->name('automations.run');
         Route::post('/automations/{rule}/toggle', [CommunicationAndPortalController::class, 'toggleAutomation'])->name('automations.toggle');
     });
 
@@ -208,4 +215,6 @@ Route::middleware('auth')->prefix('app')->name('app.')->group(function () {
     Route::post('/settings/services', [SettingsController::class, 'storeService'])->name('settings.services');
     Route::post('/settings/custom-fields', [SettingsController::class, 'storeCustomField'])->name('settings.custom-fields');
     Route::post('/settings/integrations/{integration}/toggle', [SettingsController::class, 'toggleIntegration'])->name('settings.integrations.toggle');
+    Route::post('/settings/integrations/{integration}/configure', [SettingsController::class, 'configureIntegration'])->name('settings.integrations.configure');
+    Route::post('/settings/integrations/{integration}/sync', [SettingsController::class, 'syncIntegration'])->name('settings.integrations.sync');
 });

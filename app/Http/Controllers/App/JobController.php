@@ -105,6 +105,69 @@ class JobController extends Controller
         return back()->with('success', 'Job phase updated.');
     }
 
+    public function approve(Request $request, PracticeJob $job): RedirectResponse
+    {
+        $validated = $request->validate([
+            'decision' => ['required', 'in:l1_approve,l2_approve,reject'],
+        ]);
+
+        $user = auth()->user();
+
+        if ($validated['decision'] === 'l1_approve') {
+            abort_unless($user->canApproveLevel(1), 403);
+            $job->update([
+                'approval_status' => 'l1_approved',
+                'l1_approved_by' => $user->id,
+                'l1_approved_at' => now(),
+            ]);
+            $msg = "Job '{$job->title}' passed Level 1 (Manager) review.";
+        } elseif ($validated['decision'] === 'l2_approve') {
+            abort_unless($user->canApproveLevel(2), 403);
+            $job->update([
+                'approval_status' => 'approved',
+                'l2_approved_by' => $user->id,
+                'l2_approved_at' => now(),
+                'phase' => $job->phase === 'ready_to_file' ? 'sent_to_client' : $job->phase,
+            ]);
+            if ($job->client) {
+                \App\Services\NotificationService::notifyClient(
+                    $job->client,
+                    'job_approved',
+                    "Work Approved: {$job->title}",
+                    "{$job->title} has passed final partner review and is ready.",
+                    route('portal.services')
+                );
+            }
+            $msg = "Job '{$job->title}' passed Level 2 (Partner) final approval.";
+        } else {
+            abort_unless($user->canApproveLevel(1), 403);
+            $job->update([
+                'approval_status' => 'rejected',
+                'phase' => 'in_progress',
+            ]);
+            $msg = "Job '{$job->title}' returned for revision.";
+        }
+
+        return back()->with('success', $msg);
+    }
+
+    public function calendar(Request $request): View
+    {
+        $monthParam = $request->get('month', now()->format('Y-m'));
+        $monthStart = \Carbon\Carbon::createFromFormat('Y-m', $monthParam)->startOfMonth();
+        $monthEnd = $monthStart->copy()->endOfMonth();
+
+        $jobsByDate = PracticeJob::whereBetween('due_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
+            ->get()
+            ->groupBy(fn ($j) => $j->due_date->toDateString());
+
+        $deadlinesByDate = \App\Models\EngagementDeadline::whereBetween('due_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
+            ->get()
+            ->groupBy(fn ($d) => $d->due_date->toDateString());
+
+        return view('app.jobs.calendar', compact('monthStart', 'jobsByDate', 'deadlinesByDate'));
+    }
+
     public function toggleChecklist(JobChecklist $checklist): RedirectResponse
     {
         $next = ! $checklist->is_completed;
