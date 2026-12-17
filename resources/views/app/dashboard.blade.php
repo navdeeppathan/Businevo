@@ -20,14 +20,77 @@
         };
         tick();
         setInterval(tick, 1000);
+        this.$nextTick(() => this.initDragGrid());
+    },
+    storageKey: 'businevo_dash_order_{{ auth()->id() }}',
+    initDragGrid() {
+        const grid = document.getElementById('dashboard-widgets-grid');
+        if (!grid) return;
+
+        const cards = Array.from(grid.children);
+        cards.forEach((card, idx) => {
+            if (!card.dataset.widgetId) {
+                const label = (card.innerText || '').split('\n')[0].trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
+                card.dataset.widgetId = label ? `${label}-${idx}` : `widget-${idx}`;
+            }
+            card.setAttribute('draggable', 'true');
+            card.classList.add('cursor-grab', 'active:cursor-grabbing');
+        });
+
+        try {
+            const saved = JSON.parse(localStorage.getItem(this.storageKey) || '[]');
+            if (Array.isArray(saved) && saved.length) {
+                const map = Object.fromEntries(Array.from(grid.children).map(el => [el.dataset.widgetId, el]));
+                saved.forEach(id => { if (map[id]) grid.appendChild(map[id]); });
+            }
+        } catch (e) {}
+
+        let dragged = null;
+        let wasDragged = false;
+
+        grid.addEventListener('dragstart', (e) => {
+            const card = e.target.closest('[data-widget-id]');
+            if (!card) return;
+            dragged = card;
+            wasDragged = true;
+            card.classList.add('opacity-50');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', card.dataset.widgetId);
+        });
+
+        grid.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            const target = e.target.closest('[data-widget-id]');
+            if (!target || target === dragged) return;
+            const rect = target.getBoundingClientRect();
+            const after = (e.clientY - rect.top) > (rect.height / 2) || (e.clientX - rect.left) > (rect.width / 2);
+            grid.insertBefore(dragged, after ? target.nextSibling : target);
+        });
+
+        grid.addEventListener('dragend', () => {
+            if (dragged) dragged.classList.remove('opacity-50');
+            dragged = null;
+            const order = Array.from(grid.children).map(el => el.dataset.widgetId);
+            localStorage.setItem(this.storageKey, JSON.stringify(order));
+            setTimeout(() => { wasDragged = false; }, 120);
+        });
+
+        grid.addEventListener('click', (e) => {
+            if (wasDragged) e.preventDefault();
+        }, true);
+    },
+    resetWidgetOrder() {
+        localStorage.removeItem(this.storageKey);
+        window.location.reload();
     }
 }">
     <div class="p-6 space-y-4">
         {{-- Top Toolbar --}}
         <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-[#526568]">
-            <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-2">
                 <i class="fa-solid fa-grip-vertical text-[#94A3A8]"></i>
                 <span>Click and drag to rearrange</span>
+                <button type="button" @click="resetWidgetOrder()" class="text-[11px] text-[#0F766E] hover:underline font-medium ml-1">Reset order</button>
             </div>
             <div class="flex flex-wrap items-center gap-3">
                 <label class="inline-flex items-center gap-2 cursor-pointer">
@@ -71,7 +134,7 @@
 
         {{-- Main 2-Column Widgets + Right Sidebar Clock/Countdown/Notes --}}
         <div class="grid xl:grid-cols-12 gap-5 items-start">
-            <div class="xl:col-span-9 grid md:grid-cols-2 gap-3.5">
+            <div id="dashboard-widgets-grid" class="xl:col-span-9 grid md:grid-cols-2 gap-3.5">
                 {{-- Dynamic Work by Firm Services --}}
                 @foreach($jobWidgets as $jw)
                     @php $s = $jw['stats']; @endphp
