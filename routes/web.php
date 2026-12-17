@@ -81,12 +81,15 @@ Route::prefix('portal')->name('portal.')->group(function () {
         Route::get('/', [ClientPortalController::class, 'dashboard'])->name('dashboard');
         Route::get('/services', [ClientPortalController::class, 'services'])->name('services');
         Route::get('/documents', [ClientPortalController::class, 'documents'])->name('documents');
+        Route::post('/documents/folders/{folder}/upload', [ClientPortalController::class, 'uploadFolderFile'])->name('folders.upload');
+        Route::get('/documents/files/{document}/download', [ClientPortalController::class, 'downloadPortalFile'])->name('folders.file.download');
         Route::post('/documents/{document}/upload', [ClientPortalController::class, 'uploadDocument'])->name('documents.upload');
         Route::get('/documents/{document}/download', [ClientPortalController::class, 'downloadDocument'])->name('documents.download');
         Route::get('/agreements', [ClientPortalController::class, 'agreements'])->name('agreements');
         Route::post('/agreements/{letter}/sign', [ClientPortalController::class, 'signAgreement'])->name('agreements.sign');
         Route::get('/deadlines', [ClientPortalController::class, 'deadlines'])->name('deadlines');
         Route::get('/invoices', [ClientPortalController::class, 'invoices'])->name('invoices');
+        Route::get('/invoices/{invoice}/pdf', [ClientPortalController::class, 'downloadInvoicePdf'])->name('invoices.pdf');
         Route::get('/messages', [ClientPortalController::class, 'messages'])->name('messages');
         Route::post('/messages', [ClientPortalController::class, 'sendMessage'])->name('messages.send');
         Route::get('/forms', [ClientPortalController::class, 'forms'])->name('forms');
@@ -146,6 +149,13 @@ Route::middleware('auth')->prefix('app')->name('app.')->group(function () {
         Route::post('/clients/{client}/documents/{document}/verify', [ClientEngagementController::class, 'verifyDocument'])->name('clients.documents.verify');
         Route::post('/clients/{client}/deadlines/{deadline}/extend', [ClientEngagementController::class, 'extendDeadline'])->name('clients.deadlines.extend');
         Route::post('/clients/{client}/deadlines/{deadline}/complete', [ClientEngagementController::class, 'completeDeadline'])->name('clients.deadlines.complete');
+        Route::post('/clients/{client}/files/folders', [\App\Http\Controllers\App\ClientFileController::class, 'createFolder'])->name('clients.files.folders.create');
+        Route::post('/clients/{client}/files/folders/{folder}/share', [\App\Http\Controllers\App\ClientFileController::class, 'toggleShare'])->name('clients.files.folders.share');
+        Route::post('/clients/{client}/files/restrict', [\App\Http\Controllers\App\ClientFileController::class, 'toggleRestrict'])->name('clients.files.restrict');
+        Route::post('/clients/{client}/files/upload', [\App\Http\Controllers\App\ClientFileController::class, 'upload'])->name('clients.files.upload');
+        Route::get('/clients/{client}/files/{document}/download', [\App\Http\Controllers\App\ClientFileController::class, 'downloadFile'])->name('clients.files.download');
+        Route::delete('/clients/{client}/files/{document}', [\App\Http\Controllers\App\ClientFileController::class, 'deleteFile'])->name('clients.files.delete');
+        Route::get('/clients/{client}/files-zip', [\App\Http\Controllers\App\ClientFileController::class, 'downloadAll'])->name('clients.files.download-all');
         Route::get('/clients/hub/{client}/{section?}', [ClientController::class, 'show'])->name('clients.hub');
         Route::get('/clients/{client}', [ClientController::class, 'show'])->name('clients.show');
         Route::put('/clients/{client}', [ClientController::class, 'update'])->name('clients.update');
@@ -188,6 +198,7 @@ Route::middleware('auth')->prefix('app')->name('app.')->group(function () {
         Route::get('/invoicing', [FinanceAndComplianceController::class, 'invoicing'])->name('invoicing.index');
         Route::post('/invoicing', [FinanceAndComplianceController::class, 'storeInvoice'])->name('invoicing.store');
         Route::post('/invoicing/from-time-logs', [FinanceAndComplianceController::class, 'billTimeLogs'])->name('invoicing.from-time-logs');
+        Route::get('/invoicing/{invoice}/pdf', [FinanceAndComplianceController::class, 'downloadPdf'])->name('invoicing.pdf');
         Route::post('/invoicing/{invoice}/paid', [FinanceAndComplianceController::class, 'markPaid'])->name('invoicing.paid');
     });
 

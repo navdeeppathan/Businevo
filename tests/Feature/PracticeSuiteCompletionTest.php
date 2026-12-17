@@ -139,6 +139,18 @@ class PracticeSuiteCompletionTest extends TestCase
 
         $this->actingAs($owner)->get('/app/jobs/calendar')->assertOk()->assertSee('Annual Accounts Review');
 
+        // 3b. Jobs Filters & Adjustments (group_by, view_mode=list, ignore_holdups, export)
+        $this->actingAs($owner)->get('/app/jobs?group_by=staff&order_by=priority&due_state=due_7&q=Annual')
+            ->assertOk()
+            ->assertSee('Filters & adjustments', false)
+            ->assertSee('Annual Accounts Review');
+        $this->actingAs($owner)->get('/app/jobs?view_mode=list&ignore_holdups=1')
+            ->assertOk()
+            ->assertSee('Switch to Kanban');
+        $this->actingAs($owner)->get('/app/jobs?export=1')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+
         // 4. Time & Billing (Convert unbilled time logs to invoice)
         $log = TimeLog::withoutGlobalScope('tenant')->create([
             'tenant_id' => $tenant->id,
@@ -163,6 +175,25 @@ class PracticeSuiteCompletionTest extends TestCase
             'client_id' => $client->id,
             'subtotal' => 160.00,
         ]);
+
+        $invoice = \App\Models\Invoice::withoutGlobalScope('tenant')->where('client_id', $client->id)->firstOrFail();
+        Mail::assertSent(\App\Mail\InvoiceIssuedMail::class, function ($mail) use ($client, $invoice) {
+            return $mail->hasTo($client->contact_email)
+                && $mail->invoice->id === $invoice->id
+                && count($mail->attachments()) === 1
+                && str_starts_with($mail->pdfBytes, '%PDF');
+        });
+
+        $this->actingAs($owner)
+            ->get("/app/invoicing/{$invoice->id}/pdf")
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+
+        $portalUser = \App\Models\ClientPortalUser::where('client_id', $client->id)->firstOrFail();
+        $this->actingAs($portalUser, 'client_portal')
+            ->get("/portal/invoices/{$invoice->id}/pdf")
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
 
         // 5. Accounting Integration Two-Way Sync (Xero)
         $xero = Integration::withoutGlobalScope('tenant')->create([

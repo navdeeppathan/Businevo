@@ -15,25 +15,103 @@ use Illuminate\View\View;
 
 class JobController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request)
     {
-        $query = PracticeJob::with(['client', 'assignee', 'checklists']);
+        $query = PracticeJob::with(['client.manager', 'assignee', 'checklists', 'workflow']);
 
-        if ($assigneeId = $request->get('assigned_to')) {
-            $query->where('assigned_to', $assigneeId);
+        // Adjustments
+        if ($request->boolean('ignore_holdups')) {
+            $query->whereNotIn('phase', ['help_needed', 'waiting_on_client']);
+        }
+
+        // Filters
+        if ($deadlineTo = $request->get('deadline_to')) {
+            $query->whereDate('due_date', '<=', $deadlineTo);
+        }
+        if ($search = trim((string) $request->get('q'))) {
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                  ->orWhereHas('client', fn ($cq) => $cq->where('company_name', 'like', "%{$search}%"));
+            });
+        }
+        if ($workflowId = $request->get('workflow_id')) {
+            $query->where('workflow_id', $workflowId);
+        }
+        if ($dueState = $request->get('due_state')) {
+            match ($dueState) {
+                'overdue' => $query->where('phase', '!=', 'completed')->whereDate('due_date', '<', now()->toDateString()),
+                'due_7' => $query->where('phase', '!=', 'completed')->whereBetween('due_date', [now()->toDateString(), now()->addDays(7)->toDateString()]),
+                'due_30' => $query->where('phase', '!=', 'completed')->whereBetween('due_date', [now()->toDateString(), now()->addDays(30)->toDateString()]),
+                default => null,
+            };
+        }
+        if ($phase = $request->get('phase')) {
+            $query->where('phase', $phase);
         }
         if ($priority = $request->get('priority')) {
             $query->where('priority', $priority);
+        }
+        if ($assigneeId = $request->get('assigned_to')) {
+            $query->where('assigned_to', $assigneeId);
+        }
+        if ($managerId = $request->get('manager_id')) {
+            $query->whereHas('client', fn ($cq) => $cq->where('manager_id', $managerId));
         }
         if ($clientId = $request->get('client_id')) {
             $query->where('client_id', $clientId);
         }
 
-        $jobs = $query->orderBy('due_date')->get();
+        $orderBy = $request->get('order_by', 'deadline');
+        if ($orderBy === 'priority') {
+            $query->orderByRaw("FIELD(priority, 'urgent', 'high', 'normal', 'low')")->orderBy('due_date');
+        } elseif ($orderBy === 'created_at') {
+            $query->latest();
+        } else {
+            $query->orderByRaw('due_date IS NULL')->orderBy('due_date');
+        }
+
+        $jobs = $query->get();
+
+        if ($request->boolean('export')) {
+            return response()->streamDownload(function () use ($jobs) {
+                $out = fopen('php://output', 'w');
+                fputcsv($out, ['Title', 'Client', 'Phase', 'Priority', 'Assignee', 'Due Date', 'Approval Status', 'Logged Mins', 'Budget Mins']);
+                foreach ($jobs as $j) {
+                    fputcsv($out, [
+                        $j->title,
+                        $j->client?->company_name ?? '',
+                        PracticeJob::PHASES[$j->phase] ?? $j->phase,
+                        ucfirst($j->priority),
+                        $j->assignee?->name ?? 'Unassigned',
+                        $j->due_date?->format('Y-m-d') ?? '',
+                        $j->approval_status ?? 'none',
+                        $j->logged_minutes,
+                        $j->budget_minutes,
+                    ]);
+                }
+                fclose($out);
+            }, 'businevo-jobs-export.csv', ['Content-Type' => 'text/csv']);
+        }
+
+        $groupBy = $request->get('group_by', 'phase');
+        $viewMode = $request->get('view_mode', 'kanban');
+
+        $groupedColumns = match ($groupBy) {
+            'staff' => $jobs->groupBy(fn ($j) => $j->assignee?->name ?? 'Unassigned'),
+            'client' => $jobs->groupBy(fn ($j) => $j->client?->company_name ?? 'Practice'),
+            'priority' => collect(['urgent' => 'Urgent', 'high' => 'High', 'normal' => 'Normal', 'low' => 'Low'])
+                ->mapWithKeys(fn ($label, $key) => [$label => $jobs->where('priority', $key)->values()]),
+            default => collect(PracticeJob::PHASES)
+                ->mapWithKeys(fn ($label, $key) => [$label => $jobs->where('phase', $key)->values()]),
+        };
 
         return view('app.jobs.index', [
             'phases' => PracticeJob::PHASES,
+            'jobs' => $jobs,
             'jobsByPhase' => $jobs->groupBy('phase'),
+            'groupedColumns' => $groupedColumns,
+            'groupBy' => $groupBy,
+            'viewMode' => $viewMode,
             'clients' => Client::orderBy('company_name')->get(),
             'users' => User::where('tenant_id', auth()->user()->tenant_id)->where('is_active', true)->orderBy('name')->get(),
             'workflows' => Workflow::where('is_active', true)->get(),

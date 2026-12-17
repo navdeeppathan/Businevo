@@ -60,17 +60,9 @@ class FinanceAndComplianceController extends Controller
             'line_items' => [['description' => $validated['description'], 'amount' => $subtotal]],
         ]);
 
-        if ($invoice->client) {
-            \App\Services\NotificationService::notifyClient(
-                $invoice->client,
-                'invoice_issued',
-                "New Invoice {$invoice->invoice_number}",
-                'An invoice for £' . number_format((float) $invoice->total, 2) . ' (due ' . $invoice->due_date->format('d M Y') . ') has been issued.',
-                route('portal.invoices')
-            );
-        }
+        $mailSent = app(\App\Services\InvoiceDeliveryService::class)->sendToClient($invoice, false);
 
-        return back()->with('success', 'Invoice created and sent.');
+        return back()->with('success', 'Invoice created and ' . ($mailSent ? 'emailed with PDF.' : 'sent to Client Portal.'));
     }
 
     public function billTimeLogs(Request $request): RedirectResponse
@@ -121,17 +113,17 @@ class FinanceAndComplianceController extends Controller
             'invoice_id' => $invoice->id,
         ]);
 
-        if ($invoice->client) {
-            \App\Services\NotificationService::notifyClient(
-                $invoice->client,
-                'invoice_issued',
-                "New T&M Invoice {$invoice->invoice_number}",
-                'An invoice for £' . number_format((float) $invoice->total, 2) . ' covering logged time has been issued.',
-                route('portal.invoices')
-            );
-        }
+        $mailSent = app(\App\Services\InvoiceDeliveryService::class)->sendToClient($invoice, true);
 
-        return back()->with('success', "Invoice {$invoice->invoice_number} created from {$logs->count()} unbilled time log(s).");
+        return back()->with('success', "Invoice {$invoice->invoice_number} created from {$logs->count()} unbilled time log(s)" . ($mailSent ? ' and emailed with PDF.' : '.'));
+    }
+
+    public function downloadPdf(Invoice $invoice, \App\Services\InvoiceDeliveryService $delivery)
+    {
+        return response($delivery->generatePdfBytes($invoice), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => "inline; filename=\"{$invoice->invoice_number}.pdf\"",
+        ]);
     }
 
     public function markPaid(Invoice $invoice): RedirectResponse

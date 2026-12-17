@@ -78,12 +78,17 @@
                             <td class="p-3.5 font-appMono font-semibold text-[#163A3A]">&pound;{{ number_format($inv->total, 2) }}</td>
                             <td class="p-3.5"><span class="px-2 py-0.5 rounded-full font-appMono {{ $inv->status === 'paid' ? 'bg-[#CCFBF1] text-[#0F766E]' : 'bg-amber-50 text-amber-700' }}">{{ strtoupper($inv->status) }}</span></td>
                             <td class="p-3.5 text-right">
-                                @if($inv->status !== 'paid')
-                                    <form method="POST" action="{{ route('app.invoicing.paid', $inv) }}">
-                                        @csrf
-                                        <button type="submit" class="px-2.5 py-1 rounded-[6px] bg-[#0F766E] hover:bg-[#0D9488] text-white font-semibold transition-colors">Mark Paid</button>
-                                    </form>
-                                @endif
+                                <div class="inline-flex items-center gap-1.5 justify-end">
+                                    <a href="{{ route('app.invoicing.pdf', $inv) }}" target="_blank" class="px-2.5 py-1 rounded-[6px] border border-[#E2E8F0] hover:border-[#0F766E] text-[#163A3A] font-semibold transition-colors">
+                                        <i class="fa-regular fa-file-pdf text-red-600 mr-1"></i>PDF
+                                    </a>
+                                    @if($inv->status !== 'paid')
+                                        <form method="POST" action="{{ route('app.invoicing.paid', $inv) }}">
+                                            @csrf
+                                            <button type="submit" class="px-2.5 py-1 rounded-[6px] bg-[#0F766E] hover:bg-[#0D9488] text-white font-semibold transition-colors">Mark Paid</button>
+                                        </form>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @endforeach

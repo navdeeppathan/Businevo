@@ -113,9 +113,10 @@ class ClientPortalController extends Controller
         return view('portal.services', compact('portalUser', 'client', 'tenant', 'engagements', 'jobs'));
     }
 
-    public function documents(): View
+    public function documents(Request $request): View
     {
         [$portalUser, $client, $tenant] = $this->context();
+        \App\Services\ClientFolderInitializer::ensureDefaultFolders($client);
 
         $requestedDocs = EngagementDocument::withoutGlobalScope('tenant')
             ->with('engagement')
@@ -124,13 +125,89 @@ class ClientPortalController extends Controller
             ->orderBy('due_date')
             ->get();
 
+        $currentFolder = null;
+        if ($folderId = $request->get('folder')) {
+            $currentFolder = \App\Models\ClientFolder::withoutGlobalScope('tenant')
+                ->where('tenant_id', $tenant->id)
+                ->where('client_id', $client->id)
+                ->where('shared_with_client', true)
+                ->find($folderId);
+        }
+
+        $sharedFolders = \App\Models\ClientFolder::withoutGlobalScope('tenant')
+            ->where('tenant_id', $tenant->id)
+            ->where('client_id', $client->id)
+            ->where('parent_id', $currentFolder?->id)
+            ->where('shared_with_client', true)
+            ->withCount('documents')
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+
         $sharedFiles = PortalDocument::withoutGlobalScope('tenant')
             ->where('tenant_id', $tenant->id)
             ->where('client_id', $client->id)
+            ->when($currentFolder, fn ($q) => $q->where('folder_id', $currentFolder->id))
+            ->when(! $currentFolder, fn ($q) => $q->whereNull('folder_id'))
             ->latest()
             ->get();
 
-        return view('portal.documents', compact('portalUser', 'client', 'tenant', 'requestedDocs', 'sharedFiles'));
+        return view('portal.documents', compact('portalUser', 'client', 'tenant', 'requestedDocs', 'sharedFolders', 'currentFolder', 'sharedFiles'));
+    }
+
+    public function uploadFolderFile(Request $request, \App\Models\ClientFolder $folder): RedirectResponse
+    {
+        [$portalUser, $client, $tenant] = $this->context();
+
+        abort_unless($folder->client_id === $client->id && $folder->tenant_id === $tenant->id && $folder->shared_with_client, 403);
+
+        $validated = $request->validate([
+            'title' => ['nullable', 'string', 'max:180'],
+            'file' => ['required', 'file', 'max:2048'],
+        ], [
+            'file.max' => 'The document must not be larger than 2 MB.',
+        ]);
+
+        $file = $request->file('file');
+        $path = $file->store("client-files/{$tenant->id}/{$client->id}/{$folder->id}", 'public');
+        $title = ! empty($validated['title']) ? trim($validated['title']) : $file->getClientOriginalName();
+
+        PortalDocument::withoutGlobalScope('tenant')->create([
+            'tenant_id' => $tenant->id,
+            'client_id' => $client->id,
+            'folder_id' => $folder->id,
+            'title' => $title,
+            'file_path' => $path,
+            'file_size' => $file->getSize(),
+            'mime_type' => $file->getMimeType(),
+            'direction' => 'client_to_practice',
+        ]);
+
+        \App\Services\NotificationService::notifyFirm(
+            $tenant->id,
+            $client->id,
+            $client->manager_id,
+            'portal_file_uploaded',
+            "File Uploaded: {$client->company_name}",
+            "{$client->contact_name} uploaded \"{$title}\" to folder {$folder->name}.",
+            route('app.clients.hub', ['client' => $client->id, 'section' => 'files', 'folder' => $folder->id])
+        );
+
+        return back()->with('success', "File \"{$title}\" uploaded to {$folder->name}.");
+    }
+
+    public function downloadPortalFile(PortalDocument $document)
+    {
+        [$portalUser, $client, $tenant] = $this->context();
+
+        abort_unless($document->client_id === $client->id && $document->tenant_id === $tenant->id, 403);
+        if ($document->folder_id) {
+            $folder = \App\Models\ClientFolder::withoutGlobalScope('tenant')->find($document->folder_id);
+            abort_unless($folder && $folder->shared_with_client, 403);
+        }
+        abort_if(! $document->file_path || ! \Illuminate\Support\Facades\Storage::disk('public')->exists($document->file_path), 404);
+
+        return \Illuminate\Support\Facades\Storage::disk('public')->response($document->file_path, basename($document->file_path));
     }
 
     public function uploadDocument(Request $request, EngagementDocument $document): RedirectResponse
@@ -422,5 +499,17 @@ class ClientPortalController extends Controller
             ->update(['read_at' => now()]);
 
         return back()->with('success', 'All notifications marked as read.');
+    }
+
+    public function downloadInvoicePdf(\App\Models\Invoice $invoice, \App\Services\InvoiceDeliveryService $delivery)
+    {
+        [$portalUser, $client, $tenant] = $this->context();
+
+        abort_unless($invoice->client_id === $client->id && $invoice->tenant_id === $tenant->id, 403);
+
+        return response($delivery->generatePdfBytes($invoice), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => "inline; filename=\"{$invoice->invoice_number}.pdf\"",
+        ]);
     }
 }

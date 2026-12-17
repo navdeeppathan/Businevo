@@ -40,13 +40,42 @@
             </div>
         </div>
 
+        {{-- Top Executive KPI Strip (100% Real Firm Data) --}}
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
+            <a href="{{ route('app.clients.index') }}" class="bg-white rounded-[12px] border border-[#E2E8F0] p-4 shadow-sm hover:border-[#0F766E] transition-colors">
+                <div class="text-[10px] font-appMono uppercase text-[#94A3A8]">Active Clients</div>
+                <div class="text-xl font-bold text-[#163A3A] mt-1">{{ $kpis['active_clients'] }} <span class="text-xs font-normal text-[#526568]">/ {{ $kpis['total_clients'] }}</span></div>
+                <div class="text-[11px] text-[#0F766E] mt-0.5">{{ $kpis['onboarding_clients'] }} onboarding / prospect</div>
+            </a>
+            <a href="{{ route('app.reports.index') }}" class="bg-white rounded-[12px] border border-[#E2E8F0] p-4 shadow-sm hover:border-[#0F766E] transition-colors">
+                <div class="text-[10px] font-appMono uppercase text-[#94A3A8]">Active Engagement Fees</div>
+                <div class="text-xl font-bold text-[#0F766E] mt-1">&pound;{{ number_format($kpis['recurring_revenue'], 0) }}</div>
+                <div class="text-[11px] text-[#526568] mt-0.5">Live contracted value</div>
+            </a>
+            <a href="{{ route('app.invoicing.index') }}" class="bg-white rounded-[12px] border border-[#E2E8F0] p-4 shadow-sm hover:border-[#0F766E] transition-colors">
+                <div class="text-[10px] font-appMono uppercase text-[#94A3A8]">Invoices (Paid / Due)</div>
+                <div class="text-xl font-bold text-[#163A3A] mt-1">&pound;{{ number_format($kpis['paid_invoices'], 0) }}</div>
+                <div class="text-[11px] {{ $kpis['outstanding_invoices'] > 0 ? 'text-amber-700' : 'text-[#526568]' }} mt-0.5">&pound;{{ number_format($kpis['outstanding_invoices'], 0) }} outstanding</div>
+            </a>
+            <a href="{{ route('app.invoicing.index') }}" class="bg-white rounded-[12px] border border-[#E2E8F0] p-4 shadow-sm hover:border-[#0F766E] transition-colors">
+                <div class="text-[10px] font-appMono uppercase text-[#94A3A8]">Unbilled Time (T&amp;M)</div>
+                <div class="text-xl font-bold text-[#163A3A] mt-1">&pound;{{ number_format($kpis['unbilled_amount'], 0) }}</div>
+                <div class="text-[11px] text-[#0F766E] mt-0.5">{{ $kpis['unbilled_hours'] }}h ready to bill</div>
+            </a>
+            <a href="{{ route('app.reports.index') }}" class="bg-[#073B3A] rounded-[12px] p-4 shadow-sm hover:opacity-95 transition text-white col-span-2 lg:col-span-1">
+                <div class="text-[10px] font-appMono uppercase text-[#CCFBF1]/80">Practice Health</div>
+                <div class="text-xl font-bold mt-1">{{ $kpis['health_score'] }}<span class="text-xs font-normal text-[#CCFBF1]/80">/100</span></div>
+                <div class="text-[11px] text-[#CCFBF1] mt-0.5">View AI insights &rarr;</div>
+            </a>
+        </div>
+
         {{-- Main 2-Column Widgets + Right Sidebar Clock/Countdown/Notes --}}
         <div class="grid xl:grid-cols-12 gap-5 items-start">
             <div class="xl:col-span-9 grid md:grid-cols-2 gap-3.5">
-                {{-- Job Deadline Cards --}}
+                {{-- Dynamic Work by Firm Services --}}
                 @foreach($jobWidgets as $jw)
                     @php $s = $jw['stats']; @endphp
-                    <a href="{{ route('app.jobs.index') }}" class="bg-white rounded-[12px] border border-[#E2E8F0] px-4 py-3.5 shadow-sm hover:border-[#0F766E] transition-colors flex items-center justify-between gap-3">
+                    <a href="{{ route('app.jobs.index', $jw['filter'] ?? []) }}" class="bg-white rounded-[12px] border border-[#E2E8F0] px-4 py-3.5 shadow-sm hover:border-[#0F766E] transition-colors flex items-center justify-between gap-3">
                         <div class="flex items-center gap-3 min-w-0">
                             <span class="w-9 h-9 rounded-[8px] bg-[#CCFBF1] text-[#0F766E] flex items-center justify-center shrink-0">
                                 <i class="fa-regular fa-calendar-check text-base"></i>
@@ -68,37 +97,68 @@
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0 text-[11px]">
                             <span class="text-[#94A3A8] hidden sm:inline">next 7 days:</span>
-                            <span class="w-6 h-5 rounded-full bg-amber-100 text-amber-800 font-semibold flex items-center justify-center">{{ $s['d1'] }}</span>
-                            <span class="w-6 h-5 rounded-full bg-orange-100 text-orange-800 font-semibold flex items-center justify-center">{{ $s['d2'] }}</span>
-                            <span class="w-6 h-5 rounded-full bg-[#CCFBF1] text-[#0F766E] font-semibold flex items-center justify-center">{{ $s['d3'] }}</span>
-                            <span class="w-6 h-5 rounded-full bg-[#F4F8F8] text-[#526568] border border-[#E2E8F0] font-semibold flex items-center justify-center">{{ $s['d4'] }}</span>
-                            <i class="fa-regular fa-circle-question text-[#94A3A8] text-xs ml-0.5"></i>
+                            <span class="w-6 h-5 rounded-full bg-amber-100 text-amber-800 font-semibold flex items-center justify-center" title="0-2 days">{{ $s['d1'] }}</span>
+                            <span class="w-6 h-5 rounded-full bg-orange-100 text-orange-800 font-semibold flex items-center justify-center" title="2-4 days">{{ $s['d2'] }}</span>
+                            <span class="w-6 h-5 rounded-full bg-[#CCFBF1] text-[#0F766E] font-semibold flex items-center justify-center" title="4-7 days">{{ $s['d3'] }}</span>
+                            <span class="w-6 h-5 rounded-full bg-[#F4F8F8] text-[#526568] border border-[#E2E8F0] font-semibold flex items-center justify-center" title="Total open">{{ $s['d4'] }}</span>
                         </div>
                     </a>
                 @endforeach
 
-                {{-- Proposal & LoE --}}
-                <a href="{{ route('app.proposals.index') }}" class="bg-white rounded-[12px] border border-[#E2E8F0] px-4 py-3.5 shadow-sm hover:border-[#0F766E] transition-colors flex items-center justify-between gap-3">
+                {{-- Pending Multi-Level Approvals --}}
+                <a href="{{ route('app.jobs.index', ['phase' => 'ready_to_file']) }}" class="bg-white rounded-[12px] border border-[#E2E8F0] px-4 py-3.5 shadow-sm hover:border-[#0F766E] transition-colors flex items-center justify-between gap-3">
                     <div class="flex items-center gap-3">
-                        <span class="w-9 h-9 rounded-[8px] bg-[#CCFBF1] text-[#0F766E] flex items-center justify-center text-sm"><i class="fa-regular fa-file-lines"></i></span>
+                        <span class="w-9 h-9 rounded-[8px] bg-[#CCFBF1] text-[#0F766E] flex items-center justify-center text-sm"><i class="fa-solid fa-check-double"></i></span>
                         <div>
-                            <div class="font-semibold text-[13px] text-[#163A3A]">Proposal &amp; LoE</div>
-                            <span class="mt-1 inline-block px-2 py-0.5 rounded bg-red-50 text-red-600 text-[11px]">{{ $unsignedLoe }} unsigned LoE</span>
+                            <div class="font-semibold text-[13px] text-[#163A3A]">Pending Approvals <i class="fa-solid fa-chevron-right text-[10px] text-[#94A3A8] ml-0.5"></i></div>
+                            <div class="mt-1 flex flex-wrap gap-1.5 text-[11px]">
+                                <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700">{{ $pendingApprovals['l1_needed'] }} L1 review</span>
+                                <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800">{{ $pendingApprovals['l2_needed'] }} L2 partner</span>
+                            </div>
                         </div>
                     </div>
-                    <i class="fa-regular fa-circle-question text-[#94A3A8] text-xs"></i>
                 </a>
 
-                {{-- LoD --}}
-                <a href="{{ route('app.proposals.index') }}" class="bg-white rounded-[12px] border border-[#E2E8F0] px-4 py-3.5 shadow-sm hover:border-[#0F766E] transition-colors flex items-center justify-between gap-3">
+                {{-- Upcoming Deadlines (Next 7 Days) --}}
+                <a href="{{ route('app.deadlines.index') }}" class="bg-white rounded-[12px] border border-[#E2E8F0] px-4 py-3.5 shadow-sm hover:border-[#0F766E] transition-colors flex items-center justify-between gap-3">
                     <div class="flex items-center gap-3">
-                        <span class="w-9 h-9 rounded-[8px] bg-[#CCFBF1] text-[#0F766E] flex items-center justify-center text-sm"><i class="fa-solid fa-file-contract"></i></span>
+                        <span class="w-9 h-9 rounded-[8px] bg-[#CCFBF1] text-[#0F766E] flex items-center justify-center text-sm"><i class="fa-regular fa-calendar"></i></span>
                         <div>
-                            <div class="font-semibold text-[13px] text-[#163A3A]">LoD</div>
-                            <span class="mt-1 inline-block px-2 py-0.5 rounded bg-red-50 text-red-600 text-[11px]">{{ $unsignedLod }} unsigned LoD</span>
+                            <div class="font-semibold text-[13px] text-[#163A3A]">Deadlines (Next 7 Days) <i class="fa-solid fa-chevron-right text-[10px] text-[#94A3A8] ml-0.5"></i></div>
+                            <div class="mt-1 flex flex-wrap gap-1.5 text-[11px]">
+                                <span class="px-2 py-0.5 rounded bg-red-50 text-red-600">{{ $deadlinesSummary['statutory_due_7'] }} statutory</span>
+                                <span class="px-2 py-0.5 rounded bg-[#F4F8F8] text-[#526568] border border-[#E2E8F0]">{{ $deadlinesSummary['internal_due_7'] }} internal</span>
+                            </div>
                         </div>
                     </div>
-                    <i class="fa-regular fa-circle-question text-[#94A3A8] text-xs"></i>
+                </a>
+
+                {{-- Client Document Bottlenecks --}}
+                <a href="{{ route('app.clients.index') }}" class="bg-white rounded-[12px] border border-[#E2E8F0] px-4 py-3.5 shadow-sm hover:border-[#0F766E] transition-colors flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-[8px] bg-[#CCFBF1] text-[#0F766E] flex items-center justify-center text-sm"><i class="fa-regular fa-folder-open"></i></span>
+                        <div>
+                            <div class="font-semibold text-[13px] text-[#163A3A]">Client Documents <i class="fa-solid fa-chevron-right text-[10px] text-[#94A3A8] ml-0.5"></i></div>
+                            <div class="mt-1 flex flex-wrap gap-1.5 text-[11px]">
+                                <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800">{{ $docBottlenecks['requested'] }} pending upload</span>
+                                <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700">{{ $docBottlenecks['needs_verify'] }} to verify</span>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+
+                {{-- Proposal & LoE / LoD --}}
+                <a href="{{ route('app.proposals.index') }}" class="bg-white rounded-[12px] border border-[#E2E8F0] px-4 py-3.5 shadow-sm hover:border-[#0F766E] transition-colors flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-[8px] bg-[#CCFBF1] text-[#0F766E] flex items-center justify-center text-sm"><i class="fa-solid fa-file-signature"></i></span>
+                        <div>
+                            <div class="font-semibold text-[13px] text-[#163A3A]">Proposals &amp; Letters <i class="fa-solid fa-chevron-right text-[10px] text-[#94A3A8] ml-0.5"></i></div>
+                            <div class="mt-1 flex flex-wrap gap-1.5 text-[11px]">
+                                <span class="px-2 py-0.5 rounded bg-red-50 text-red-600">{{ $unsignedLoe }} unsigned LoE</span>
+                                <span class="px-2 py-0.5 rounded bg-[#F4F8F8] text-[#526568] border border-[#E2E8F0]">{{ $unsignedLod }} unsigned LoD</span>
+                            </div>
+                        </div>
+                    </div>
                 </a>
 
                 {{-- Deals --}}
@@ -106,7 +166,7 @@
                     <div class="flex items-center gap-3">
                         <span class="w-9 h-9 rounded-[8px] bg-[#CCFBF1] text-[#0F766E] flex items-center justify-center text-sm"><i class="fa-regular fa-handshake"></i></span>
                         <div>
-                            <div class="font-semibold text-[13px] text-[#163A3A]">Deals <i class="fa-solid fa-chevron-right text-[10px] text-[#94A3A8] ml-0.5"></i></div>
+                            <div class="font-semibold text-[13px] text-[#163A3A]">Deals Pipeline <i class="fa-solid fa-chevron-right text-[10px] text-[#94A3A8] ml-0.5"></i></div>
                             <div class="mt-1 flex gap-1.5 text-[11px]">
                                 <span class="px-2 py-0.5 rounded bg-[#CCFBF1]/70 text-[#0F766E] font-medium">{{ $dealsStats['open'] }} Open</span>
                                 <span class="px-2 py-0.5 rounded bg-[#14B8A6]/15 text-[#0F766E] font-medium">{{ $dealsStats['won'] }} Won</span>
@@ -114,39 +174,15 @@
                             </div>
                         </div>
                     </div>
-                    <i class="fa-regular fa-circle-question text-[#94A3A8] text-xs"></i>
                 </a>
 
-                {{-- Debtors Widgets (QuickBooks, Xero, FreeAgent) --}}
-                @foreach(['quickbooks' => 'QuickBooks', 'xero' => 'Xero', 'freeagent' => 'FreeAgent'] as $ikey => $iname)
-                    <a href="{{ route('app.settings.index') }}" class="bg-white rounded-[12px] border border-[#E2E8F0] px-4 py-3.5 shadow-sm hover:border-[#0F766E] transition-colors flex items-center gap-3">
-                        <span class="w-9 h-9 rounded-[8px] bg-[#CCFBF1] text-[#0F766E] flex items-center justify-center text-sm"><i class="fa-solid fa-sterling-sign"></i></span>
-                        <div>
-                            <div class="font-semibold text-[13px] text-[#163A3A]">Debtors <span class="text-[11px] font-normal text-[#526568]">({{ $iname }})</span></div>
-                            @if(in_array($ikey, $connectedKeys, true))
-                                <div class="text-[11px] text-[#0F766E] font-medium mt-0.5">Connected &middot; &pound;0 overdue</div>
-                            @else
-                                <div class="text-[11px] text-[#526568] mt-0.5">Link Businevo to {{ $iname }} in Settings to use this widget.</div>
-                            @endif
-                        </div>
-                    </a>
-                @endforeach
-
-                {{-- Bank Fetch, Signing, Unsignable, Forms, Biometric, Unreachable, Payments, Portal, Missing Info, HMRC --}}
+                {{-- Operational & Data Quality Cards --}}
                 @foreach([
-                    ['Bank Fetch Requests', ['0 rejected' => 'bg-red-50 text-red-600', '0 pending' => 'bg-amber-50 text-amber-700'], route('app.communications.index'), 'fa-solid fa-landmark'],
-                    ['Document Signing Requests', ['0 rejected' => 'bg-red-50 text-red-600', $unsignedLoe . ' pending' => 'bg-amber-50 text-amber-700'], route('app.proposals.index'), 'fa-solid fa-signature'],
-                    ['Unsignable Documents', ['0 folder sharing issue' => 'bg-red-50 text-red-600', '0 signee issue' => 'bg-red-50 text-red-600'], route('app.portal.index'), 'fa-solid fa-file-circle-xmark'],
-                    ['Form Requests', ['0 pending' => 'bg-red-50 text-red-600', '0 amend requested' => 'bg-red-50 text-red-600', '0 in progress' => 'bg-amber-50 text-amber-700'], route('app.portal.index'), 'fa-solid fa-clipboard-list'],
-                    ['Biometric Identity Checks', [$biometricCount ? $biometricCount . ' recorded' : 'no checks found' => 'bg-[#F4F8F8] text-[#526568] border border-[#E2E8F0]'], route('app.aml.index'), 'fa-regular fa-id-card'],
-                    ['Unreachable clients', [$unreachable['no_email'] . ' no e-mail' => 'bg-red-50 text-red-600', $unreachable['no_mobile'] . ' no mobile' => 'bg-red-50 text-red-600', $unreachable['no_tel'] . ' no telephone' => 'bg-red-50 text-red-600'], route('app.clients.index'), 'fa-solid fa-user-xmark'],
-                    ['Client payments', [$payments['failed'] . ' failed' => 'bg-red-50 text-red-600', $payments['pending'] . ' pending' => 'bg-amber-50 text-amber-700'], route('app.invoicing.index'), 'fa-regular fa-credit-card'],
-                    ['Client Portal users', [$portalUsers['not_invited'] . ' not invited' => 'bg-red-50 text-red-600', '0 invite expired' => 'bg-red-50 text-red-600', $portalUsers['pending'] . ' pending' => 'bg-amber-50 text-amber-700'], route('app.portal.index'), 'fa-solid fa-users'],
-                    ['Services without essential info', [$missingInfo['no_due_date'] . ' no due date' => 'bg-red-50 text-red-600', $missingInfo['no_staff'] . ' no staff' => 'bg-red-50 text-red-600', '0 ignored' => 'bg-[#F4F8F8] text-[#526568] border border-[#E2E8F0]'], route('app.jobs.index'), 'fa-regular fa-calendar-xmark'],
-                    ['Manual agent authorisation', ['0 not granted' => 'bg-red-50 text-red-600', '0 on hold' => 'bg-[#F4F8F8] text-[#526568] border border-[#E2E8F0]'], route('app.settings.index'), 'fa-solid fa-user-shield'],
-                    ['Letter-based HMRC agent authorisation', ['0 not started' => 'bg-red-50 text-red-600', '0 with error' => 'bg-red-50 text-red-600', '0 in progress' => 'bg-amber-50 text-amber-700'], route('app.settings.index'), 'fa-regular fa-envelope-open'],
-                    ['HMRC MTD agent authorisation', ['0 not started' => 'bg-red-50 text-red-600', '0 rejected' => 'bg-red-50 text-red-600', '0 in progress' => 'bg-amber-50 text-amber-700'], route('app.settings.index'), 'fa-solid fa-shield-halved'],
-                    ['Fee review', ['0 Necessary' => 'bg-red-50 text-red-600'], route('app.proposals.index'), 'fa-solid fa-chart-line'],
+                    ['AML / KYC Compliance', [$biometricCount ? $biometricCount . ' check(s) recorded' : 'No checks yet' => 'bg-[#F4F8F8] text-[#526568] border border-[#E2E8F0]'], route('app.aml.index'), 'fa-solid fa-user-shield'],
+                    ['Unreachable Clients', [$unreachable['no_email'] . ' no e-mail' => 'bg-red-50 text-red-600', $unreachable['no_phone'] . ' no phone' => 'bg-amber-50 text-amber-800'], route('app.clients.index'), 'fa-solid fa-user-xmark'],
+                    ['Client Payments', [$payments['failed'] . ' overdue' => 'bg-red-50 text-red-600', $payments['pending'] . ' awaiting payment' => 'bg-amber-50 text-amber-700'], route('app.invoicing.index'), 'fa-regular fa-credit-card'],
+                    ['Client Portal Access', [$portalUsers['not_invited'] . ' not invited' => 'bg-red-50 text-red-600', $portalUsers['pending'] . ' onboarding' => 'bg-amber-50 text-amber-700'], route('app.portal.index'), 'fa-solid fa-users'],
+                    ['Jobs Missing Info', [$missingInfo['no_due_date'] . ' no due date' => 'bg-red-50 text-red-600', $missingInfo['no_staff'] . ' unassigned' => 'bg-amber-50 text-amber-800'], route('app.jobs.index'), 'fa-regular fa-calendar-xmark'],
                 ] as $w)
                     <a href="{{ $w[2] }}" class="bg-white rounded-[12px] border border-[#E2E8F0] px-4 py-3.5 shadow-sm hover:border-[#0F766E] transition-colors flex items-center justify-between gap-3">
                         <div class="flex items-center gap-3 min-w-0">
@@ -160,28 +196,38 @@
                                 </div>
                             </div>
                         </div>
-                        <i class="fa-regular fa-circle-question text-[#94A3A8] text-xs shrink-0"></i>
                     </a>
                 @endforeach
 
-                {{-- Jobs needing help --}}
-                <a href="{{ route('app.jobs.index') }}" class="bg-white rounded-[12px] border border-[#E2E8F0] px-4 py-3.5 shadow-sm hover:border-[#0F766E] transition-colors flex items-center justify-between gap-3">
+                {{-- Jobs needing help & Waiting on client --}}
+                <a href="{{ route('app.jobs.index', ['phase' => 'help_needed']) }}" class="bg-white rounded-[12px] border border-[#E2E8F0] px-4 py-3.5 shadow-sm hover:border-[#0F766E] transition-colors flex items-center justify-between gap-3">
                     <div class="flex items-center gap-3">
                         <span class="w-9 h-9 rounded-[8px] bg-[#CCFBF1] text-[#0F766E] flex items-center justify-center text-sm"><i class="fa-regular fa-life-ring"></i></span>
                         <div>
-                            <div class="font-semibold text-[13px] text-[#163A3A]">Jobs needing help <i class="fa-solid fa-chevron-right text-[10px] text-[#94A3A8] ml-0.5"></i></div>
-                            <span class="mt-1 inline-block px-2 py-0.5 rounded bg-red-50 text-red-600 text-[11px]">{{ $jobsNeedingHelp['overdue'] }} overdue</span>
+                            <div class="font-semibold text-[13px] text-[#163A3A]">Blocked / Help Needed <i class="fa-solid fa-chevron-right text-[10px] text-[#94A3A8] ml-0.5"></i></div>
+                            <div class="mt-1 flex flex-wrap gap-1.5 text-[11px]">
+                                <span class="px-2 py-0.5 rounded bg-red-50 text-red-600">{{ $jobsNeedingHelp['overdue'] }} overdue</span>
+                                <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800">{{ $waitingOnClientCount }} waiting on client</span>
+                            </div>
                         </div>
                     </div>
-                    <div class="flex items-center gap-1.5 text-[11px]">
-                        <span class="text-[#94A3A8] hidden sm:inline">next 7 days:</span>
-                        <span class="w-6 h-5 rounded-full bg-amber-100 text-amber-800 font-semibold flex items-center justify-center">{{ $jobsNeedingHelp['d1'] }}</span>
-                        <span class="w-6 h-5 rounded-full bg-orange-100 text-orange-800 font-semibold flex items-center justify-center">{{ $jobsNeedingHelp['d2'] }}</span>
-                        <span class="w-6 h-5 rounded-full bg-[#CCFBF1] text-[#0F766E] font-semibold flex items-center justify-center">{{ $jobsNeedingHelp['d3'] }}</span>
-                        <span class="w-6 h-5 rounded-full bg-[#F4F8F8] text-[#526568] border border-[#E2E8F0] font-semibold flex items-center justify-center">{{ $jobsNeedingHelp['d4'] }}</span>
-                        <i class="fa-regular fa-circle-question text-[#94A3A8] text-xs ml-0.5"></i>
-                    </div>
                 </a>
+
+                {{-- Connected Accounting Integrations --}}
+                @foreach(['xero' => 'Xero', 'quickbooks' => 'QuickBooks', 'freeagent' => 'FreeAgent'] as $ikey => $iname)
+                    @php $int = $connectedIntegrations->get($ikey); @endphp
+                    <a href="{{ route('app.settings.index') }}" class="bg-white rounded-[12px] border border-[#E2E8F0] px-4 py-3.5 shadow-sm hover:border-[#0F766E] transition-colors flex items-center gap-3">
+                        <span class="w-9 h-9 rounded-[8px] bg-[#CCFBF1] text-[#0F766E] flex items-center justify-center text-sm"><i class="fa-solid fa-arrows-rotate"></i></span>
+                        <div>
+                            <div class="font-semibold text-[13px] text-[#163A3A]">{{ $iname }} Sync</div>
+                            @if($int && $int->is_connected)
+                                <div class="text-[11px] text-[#0F766E] font-medium mt-0.5">Connected &middot; {{ $int->last_synced_at ? 'Synced ' . $int->last_synced_at->diffForHumans() : 'Ready' }}</div>
+                            @else
+                                <div class="text-[11px] text-[#526568] mt-0.5">Connect {{ $iname }} in Settings</div>
+                            @endif
+                        </div>
+                    </a>
+                @endforeach
             </div>
 
             {{-- Right Utility Column: Clock + Countdown + Quick Notes --}}

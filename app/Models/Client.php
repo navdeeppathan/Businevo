@@ -65,6 +65,7 @@ class Client extends Model
         'aml_status',
         'custom_fields',
         'portal_enabled',
+        'files_restricted',
         'portal_qr_token',
         'notes',
     ];
@@ -94,6 +95,7 @@ class Client extends Model
         'external_systems' => 'array',
         'custom_fields' => 'array',
         'portal_enabled' => 'boolean',
+        'files_restricted' => 'boolean',
     ];
 
     protected static function booted(): void
@@ -153,6 +155,11 @@ class Client extends Model
     public function portalDocuments(): HasMany
     {
         return $this->hasMany(PortalDocument::class);
+    }
+
+    public function folders(): HasMany
+    {
+        return $this->hasMany(ClientFolder::class)->orderBy('sort_order')->orderBy('name');
     }
 
     public function messages(): HasMany

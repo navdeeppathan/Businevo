@@ -42,14 +42,34 @@
             </form>
         </div>
 
-        <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-6 space-y-3 shadow-sm">
-            <div class="flex items-center justify-between gap-2">
+        <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-6 space-y-3 shadow-sm" x-data="{ newRule: false }">
+            <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="font-semibold text-[#163A3A]">Automation Rules</h2>
-                <form method="POST" action="{{ route('app.automations.run') }}">
-                    @csrf
-                    <button type="submit" class="px-3 py-1.5 rounded-[6px] bg-[#0F766E] hover:bg-[#0D9488] text-white text-[11px] font-semibold">Run Reminders Now</button>
-                </form>
+                <div class="flex items-center gap-2">
+                    <button type="button" @click="newRule = !newRule" class="px-3 py-1.5 rounded-[6px] border border-[#0F766E] text-[#0F766E] hover:bg-[#CCFBF1]/30 text-[11px] font-semibold">
+                        <i class="fa-solid fa-plus mr-1"></i> New Rule
+                    </button>
+                    <form method="POST" action="{{ route('app.automations.run') }}">
+                        @csrf
+                        <button type="submit" class="px-3 py-1.5 rounded-[6px] bg-[#0F766E] hover:bg-[#0D9488] text-white text-[11px] font-semibold">Run Reminders Now</button>
+                    </form>
+                </div>
             </div>
+
+            <form x-show="newRule" method="POST" action="{{ route('app.automations.store') }}" class="p-3.5 rounded-[8px] bg-[#F4F8F8] border border-[#E2E8F0] space-y-2 text-xs" style="display: none;">
+                @csrf
+                <input type="text" name="name" required placeholder="Rule Name (e.g. VAT 7-Day Reminder)" class="w-full px-3 py-1.5 rounded border border-[#E2E8F0] bg-white">
+                <select name="trigger_event" required class="w-full px-3 py-1.5 rounded border border-[#E2E8F0] bg-white">
+                    <option value="deadline_due">Trigger: Upcoming / Overdue Deadline</option>
+                    <option value="document_missing">Trigger: Missing Client Document</option>
+                    <option value="signature_pending">Trigger: Unsigned Engagement Letter</option>
+                    <option value="tax_payment_due">Trigger: Tax Payment Due</option>
+                </select>
+                <input type="text" name="condition_summary" placeholder="Condition (e.g. 7 days before due date)" class="w-full px-3 py-1.5 rounded border border-[#E2E8F0] bg-white">
+                <input type="text" name="template_subject" required placeholder="Reminder Subject" class="w-full px-3 py-1.5 rounded border border-[#E2E8F0] bg-white">
+                <textarea name="template_body" rows="2" required placeholder="Reminder message body..." class="w-full px-3 py-1.5 rounded border border-[#E2E8F0] bg-white"></textarea>
+                <button type="submit" class="w-full py-2 rounded-[6px] bg-[#0F766E] hover:bg-[#0D9488] text-white font-semibold">Save Automation Rule</button>
+            </form>
             @foreach($rules as $rule)
                 <div class="p-3 rounded border border-[#E2E8F0] flex items-center justify-between gap-3 text-xs">
                     <div>

@@ -211,6 +211,7 @@ class ClientController extends Controller
         }
 
         $inviteResult = $portalProvisioner->provisionAndSendWelcome($client, $createdEngagements);
+        \App\Services\ClientFolderInitializer::ensureDefaultFolders($client);
 
         \App\Services\NotificationService::notifyClient(
             $client,
@@ -296,16 +297,45 @@ class ClientController extends Controller
         $client->load([
             'office', 'manager', 'deals', 'proposals', 'engagementLetters',
             'jobs.assignee', 'jobs.checklists', 'timeLogs.user', 'invoices', 'amlChecks',
-            'portalDocuments', 'messages.user',
+            'portalDocuments.folder', 'messages.user',
             'engagements.documents', 'engagements.deadlines',
             'engagementDocuments', 'engagementDeadlines.assignee',
         ]);
+
+        \App\Services\ClientFolderInitializer::ensureDefaultFolders($client);
+
+        $currentFolder = null;
+        $breadcrumbs = collect();
+        if ($folderId = $request->get('folder')) {
+            $currentFolder = \App\Models\ClientFolder::where('client_id', $client->id)->find($folderId);
+            $cursor = $currentFolder;
+            while ($cursor) {
+                $breadcrumbs->prepend($cursor);
+                $cursor = $cursor->parent;
+            }
+        }
+
+        $folders = \App\Models\ClientFolder::where('client_id', $client->id)
+            ->where('parent_id', $currentFolder?->id)
+            ->withCount(['children', 'documents'])
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+
+        $folderFiles = $currentFolder
+            ? $currentFolder->documents()->with('uploader')->get()
+            : collect();
 
         $section = $section ?: $request->get('section', 'overview');
 
         return view('app.clients.show', [
             'client' => $client,
             'activeSection' => $section,
+            'currentFolder' => $currentFolder,
+            'breadcrumbs' => $breadcrumbs,
+            'folders' => $folders,
+            'folderFiles' => $folderFiles,
+            'filesViewMode' => $request->get('view', 'grid'),
             'offices' => Office::orderBy('name')->get(),
             'users' => User::where('tenant_id', $tenantId)->where('is_active', true)->orderBy('name')->get(),
             'services' => Service::with('pricingSlabs')->where('is_active', true)->orderBy('category')->orderBy('name')->get(),

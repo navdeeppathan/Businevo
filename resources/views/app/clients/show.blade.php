@@ -872,29 +872,199 @@
                 </div>
             </div>
 
-            {{-- SECTION: Files --}}
-            <div x-show="section === 'files'" class="bg-white rounded-[12px] border border-[#E2E8F0] p-6 shadow-sm space-y-4 text-xs" style="display: none;">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h2 class="text-base font-bold text-[#163A3A]">Client Files &amp; Portal Documents</h2>
-                    <a href="{{ route('public.portal.qr', $client->portal_qr_token) }}" target="_blank" class="px-3.5 py-1.5 rounded-[8px] bg-[#0F766E] text-white font-semibold">Open Client Portal / QR Link</a>
-                </div>
-                <form method="POST" action="{{ route('app.portal.upload') }}" enctype="multipart/form-data" class="grid sm:grid-cols-4 gap-3 items-end pb-4 border-b border-[#E2E8F0]">
-                    @csrf
-                    <input type="hidden" name="client_id" value="{{ $client->id }}">
-                    <input type="text" name="title" required placeholder="Document Title" class="px-3 py-2 rounded border border-[#E2E8F0]">
-                    <input type="file" name="file" required class="sm:col-span-2 text-xs text-[#526568]">
-                    <button type="submit" class="px-4 py-2 rounded-[8px] bg-[#0F766E] text-white font-semibold">Upload File</button>
-                </form>
-                <div class="divide-y divide-[#E2E8F0]">
-                    @forelse($client->portalDocuments as $doc)
-                        <div class="py-3 flex justify-between items-center">
-                            <span class="font-semibold text-[#163A3A]">{{ $doc->title }}</span>
-                            <span class="font-appMono text-[#0F766E]">{{ $doc->signed_at ? 'Signed' : ($doc->requires_signature ? 'Awaiting signature' : 'Shared') }}</span>
+            {{-- SECTION: Files (Exact Engager Folder Explorer) --}}
+            <div x-show="section === 'files'" class="space-y-4 text-xs" style="display: none;">
+                {{-- Top Header Bar --}}
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <h2 class="text-xl font-bold text-[#163A3A]">Files</h2>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <form method="POST" action="{{ route('app.clients.files.restrict', $client) }}">
+                            @csrf
+                            <button type="submit" class="px-3.5 py-2 rounded-[8px] border {{ $client->files_restricted ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-white border-[#E2E8F0] text-[#163A3A] hover:border-[#0F766E]' }} font-semibold inline-flex items-center gap-1.5 shadow-sm">
+                                <i class="fa-solid {{ $client->files_restricted ? 'fa-lock' : 'fa-lock-open' }}"></i>
+                                {{ $client->files_restricted ? 'Top-level folders restricted' : 'Restrict access to top-level folders' }}
+                            </button>
+                        </form>
+                        <a href="{{ route('app.clients.files.download-all', $client) }}" class="px-3.5 py-2 rounded-[8px] bg-white border border-[#E2E8F0] hover:border-[#0F766E] text-[#163A3A] font-semibold inline-flex items-center gap-1.5 shadow-sm">
+                            <i class="fa-solid fa-download"></i> Download all files
+                        </a>
+                        <a href="{{ route('app.clients.hub', ['client' => $client->id, 'section' => 'files', 'folder' => $currentFolder?->id, 'view' => $filesViewMode]) }}"
+                           class="w-9 h-9 rounded-[8px] bg-white border border-[#E2E8F0] hover:border-[#0F766E] text-[#526568] flex items-center justify-center shadow-sm" title="Refresh">
+                            <i class="fa-solid fa-rotate"></i>
+                        </a>
+                        <div class="inline-flex rounded-[8px] border border-[#E2E8F0] bg-white overflow-hidden shadow-sm">
+                            <a href="{{ route('app.clients.hub', ['client' => $client->id, 'section' => 'files', 'folder' => $currentFolder?->id, 'view' => 'grid']) }}"
+                               class="w-9 h-9 flex items-center justify-center {{ $filesViewMode === 'grid' ? 'bg-[#0F766E] text-white' : 'text-[#526568] hover:bg-[#F4F8F8]' }}" title="Grid view">
+                                <i class="fa-solid fa-grip"></i>
+                            </a>
+                            <a href="{{ route('app.clients.hub', ['client' => $client->id, 'section' => 'files', 'folder' => $currentFolder?->id, 'view' => 'list']) }}"
+                               class="w-9 h-9 flex items-center justify-center border-l border-[#E2E8F0] {{ $filesViewMode === 'list' ? 'bg-[#0F766E] text-white' : 'text-[#526568] hover:bg-[#F4F8F8]' }}" title="List view">
+                                <i class="fa-solid fa-list"></i>
+                            </a>
                         </div>
-                    @empty
-                        <p class="py-3 text-[#94A3A8]">No portal files uploaded yet.</p>
-                    @endforelse
+                    </div>
                 </div>
+
+                {{-- Breadcrumb Bar --}}
+                <div class="bg-white rounded-[10px] border border-[#E2E8F0] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+                    <div class="flex flex-wrap items-center gap-1.5 text-[#163A3A] font-semibold">
+                        <a href="{{ route('app.clients.hub', ['client' => $client->id, 'section' => 'files', 'view' => $filesViewMode]) }}" class="hover:text-[#0F766E] inline-flex items-center gap-1.5">
+                            <i class="fa-solid fa-house text-[#526568]"></i> Root folder
+                        </a>
+                        @foreach($breadcrumbs as $bc)
+                            <i class="fa-solid fa-chevron-right text-[10px] text-[#94A3A8] mx-1"></i>
+                            <a href="{{ route('app.clients.hub', ['client' => $client->id, 'section' => 'files', 'folder' => $bc->id, 'view' => $filesViewMode]) }}" class="hover:text-[#0F766E]">
+                                {{ $bc->name }}
+                            </a>
+                        @endforeach
+                    </div>
+                    @if(! $currentFolder)
+                        <span class="text-[#94A3A8] inline-flex items-center gap-1.5"><i class="fa-regular fa-circle-info"></i> Open a folder to add or change its contents.</span>
+                    @else
+                        <div class="flex items-center gap-2">
+                            <form method="POST" action="{{ route('app.clients.files.folders.share', [$client, $currentFolder]) }}">
+                                @csrf
+                                <button type="submit" class="px-2.5 py-1 rounded-[6px] border font-semibold inline-flex items-center gap-1.5 {{ $currentFolder->shared_with_client ? 'bg-[#CCFBF1]/50 border-[#0F766E]/40 text-[#0F766E]' : 'bg-[#F4F8F8] border-[#E2E8F0] text-[#526568]' }}">
+                                    <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                                    {{ $currentFolder->shared_with_client ? 'Shared in Client Portal (Click to Unshare)' : 'Internal Only (Click to Share with Client)' }}
+                                </button>
+                            </form>
+                        </div>
+                    @endif
+                </div>
+
+                {{-- Inside Folder Actions: Upload File & Create Sub-folder --}}
+                @if($currentFolder)
+                    <div class="bg-white rounded-[12px] border border-[#E2E8F0] p-4 shadow-sm grid lg:grid-cols-12 gap-4 items-end">
+                        <form method="POST" action="{{ route('app.clients.files.upload', $client) }}" enctype="multipart/form-data" class="lg:col-span-8 flex flex-wrap items-end gap-2">
+                            @csrf
+                            <input type="hidden" name="folder_id" value="{{ $currentFolder->id }}">
+                            <div class="flex-1 min-w-[160px]">
+                                <label class="block font-semibold text-[#163A3A] mb-1">Title (optional)</label>
+                                <input type="text" name="title" placeholder="e.g. Q1 VAT Return" class="w-full px-3 py-1.5 rounded border border-[#E2E8F0]">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-[#163A3A] mb-1">File (Max 2 MB)</label>
+                                <input type="file" name="file" required class="text-[11px] w-48">
+                            </div>
+                            <button type="submit" class="px-4 py-2 rounded-[8px] bg-[#0F766E] hover:bg-[#0D9488] text-white font-semibold">Upload File</button>
+                        </form>
+                        <form method="POST" action="{{ route('app.clients.files.folders.create', $client) }}" class="lg:col-span-4 flex items-end gap-2">
+                            @csrf
+                            <input type="hidden" name="parent_id" value="{{ $currentFolder->id }}">
+                            <div class="flex-1">
+                                <label class="block font-semibold text-[#163A3A] mb-1">New Sub-folder</label>
+                                <input type="text" name="name" required placeholder="e.g. 2026" class="w-full px-3 py-1.5 rounded border border-[#E2E8F0]">
+                            </div>
+                            <button type="submit" class="px-3.5 py-2 rounded-[8px] border border-[#0F766E] text-[#0F766E] hover:bg-[#CCFBF1]/30 font-semibold">+ Folder</button>
+                        </form>
+                    </div>
+                @elseif(! $client->files_restricted)
+                    <div class="flex justify-end">
+                        <form method="POST" action="{{ route('app.clients.files.folders.create', $client) }}" class="flex items-center gap-2">
+                            @csrf
+                            <input type="text" name="name" required placeholder="New top-level folder..." class="px-3 py-1.5 rounded-[8px] border border-[#E2E8F0] bg-white">
+                            <label class="inline-flex items-center gap-1 text-[#526568]"><input type="checkbox" name="shared_with_client" value="1" class="accent-[#0F766E]"> Share</label>
+                            <button type="submit" class="px-3 py-1.5 rounded-[8px] bg-[#0F766E] text-white font-semibold">+ Folder</button>
+                        </form>
+                    </div>
+                @endif
+
+                {{-- Folders Grid or List --}}
+                @if($folders->count() > 0)
+                    @if($filesViewMode === 'list')
+                        <div class="bg-white rounded-[12px] border border-[#E2E8F0] overflow-hidden shadow-sm">
+                            <table class="w-full text-left">
+                                <thead class="bg-[#F4F8F8] border-b border-[#E2E8F0] text-[#526568] font-appMono uppercase text-[10px]">
+                                    <tr>
+                                        <th class="p-3">Folder Name</th>
+                                        <th class="p-3">Portal Visibility</th>
+                                        <th class="p-3">Items</th>
+                                        <th class="p-3 text-right">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-[#E2E8F0]">
+                                    @foreach($folders as $folder)
+                                        <tr class="hover:bg-[#F4F8F8]/60">
+                                            <td class="p-3 font-semibold text-[#163A3A]">
+                                                <a href="{{ route('app.clients.hub', ['client' => $client->id, 'section' => 'files', 'folder' => $folder->id, 'view' => $filesViewMode]) }}" class="inline-flex items-center gap-2 hover:text-[#0F766E]">
+                                                    <i class="fa-regular fa-folder text-[#0F766E] text-sm"></i> {{ $folder->name }}
+                                                </a>
+                                            </td>
+                                            <td class="p-3">
+                                                @if($folder->shared_with_client)
+                                                    <span class="px-2 py-0.5 rounded bg-[#CCFBF1] text-[#0F766E] font-semibold text-[10px]">Shared with Client</span>
+                                                @else
+                                                    <span class="px-2 py-0.5 rounded bg-slate-100 text-[#526568] text-[10px]">Internal Only</span>
+                                                @endif
+                                            </td>
+                                            <td class="p-3 font-appMono text-[#526568]">{{ $folder->children_count + $folder->documents_count }}</td>
+                                            <td class="p-3 text-right">
+                                                <a href="{{ route('app.clients.hub', ['client' => $client->id, 'section' => 'files', 'folder' => $folder->id, 'view' => $filesViewMode]) }}" class="text-[#0F766E] font-semibold hover:underline">Open &rsaquo;</a>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @else
+                        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5">
+                            @foreach($folders as $folder)
+                                <a href="{{ route('app.clients.hub', ['client' => $client->id, 'section' => 'files', 'folder' => $folder->id, 'view' => $filesViewMode]) }}"
+                                   class="relative bg-white rounded-[12px] border border-[#E2E8F0] hover:border-[#0F766E] px-4 py-5 shadow-sm transition flex flex-col items-center justify-center text-center group">
+                                    <div class="absolute top-2.5 right-2.5 flex flex-col items-center gap-1 text-[10px]">
+                                        @if($folder->shared_with_client)
+                                            <i class="fa-solid fa-arrow-up-right-from-square text-emerald-600" title="Shared with Client Portal"></i>
+                                        @endif
+                                        <i class="fa-solid fa-sitemap text-[#94A3A8]" title="Folder hierarchy"></i>
+                                    </div>
+                                    <i class="fa-regular fa-folder text-2xl text-[#0F766E] group-hover:scale-105 transition-transform"></i>
+                                    <div class="mt-2.5 font-semibold text-[#163A3A] text-xs leading-tight">{{ $folder->name }}</div>
+                                    @if(($folder->children_count + $folder->documents_count) > 0)
+                                        <div class="mt-1 text-[10px] text-[#94A3A8] font-appMono">{{ $folder->children_count + $folder->documents_count }} item(s)</div>
+                                    @endif
+                                </a>
+                            @endforeach
+                        </div>
+                    @endif
+                @endif
+
+                {{-- Files Inside Selected Folder --}}
+                @if($currentFolder)
+                    <div class="bg-white rounded-[12px] border border-[#E2E8F0] overflow-hidden shadow-sm">
+                        <div class="px-4 py-3 border-b border-[#E2E8F0] bg-[#F4F8F8] font-semibold text-[#163A3A] flex items-center justify-between">
+                            <span>Files in "{{ $currentFolder->name }}" ({{ $folderFiles->count() }})</span>
+                        </div>
+                        <div class="divide-y divide-[#E2E8F0]">
+                            @forelse($folderFiles as $fdoc)
+                                <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-2 hover:bg-[#F4F8F8]/50">
+                                    <div class="min-w-0">
+                                        <div class="font-semibold text-[#163A3A] truncate">
+                                            <i class="fa-regular fa-file-lines text-[#0F766E] mr-1.5"></i>{{ $fdoc->title }}
+                                        </div>
+                                        <div class="text-[10px] text-[#526568] mt-0.5">
+                                            {{ basename($fdoc->file_path) }} &middot; {{ number_format(($fdoc->file_size ?: 0) / 1024, 1) }} KB
+                                            &middot; {{ $fdoc->direction === 'client_to_practice' ? 'Uploaded by Client' : 'Uploaded by Practice' }}
+                                            &middot; {{ $fdoc->created_at->format('d M Y H:i') }}
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-2 shrink-0">
+                                        <a href="{{ route('app.clients.files.download', [$client, $fdoc]) }}" target="_blank"
+                                           class="px-2.5 py-1 rounded border border-[#E2E8F0] hover:border-[#0F766E] text-[#0F766E] font-semibold">
+                                            <i class="fa-solid fa-eye mr-1"></i>View / Download
+                                        </a>
+                                        <form method="POST" action="{{ route('app.clients.files.delete', [$client, $fdoc]) }}" onsubmit="return confirm('Delete this file?')">
+                                            @csrf @method('DELETE')
+                                            <button type="submit" class="px-2 py-1 rounded border border-red-200 text-red-600 hover:bg-red-50"><i class="fa-regular fa-trash-can"></i></button>
+                                        </form>
+                                    </div>
+                                </div>
+                            @empty
+                                <p class="p-6 text-center text-[#94A3A8]">No files in this folder yet. Upload one above.</p>
+                            @endforelse
+                        </div>
+                    </div>
+                @endif
             </div>
 
             {{-- SECTION: Signing Requests & Proposals / LoE / LoD & Clearance --}}

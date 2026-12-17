@@ -14,6 +14,7 @@
                 <th class="p-3.5">Method</th>
                 <th class="p-3.5">Total</th>
                 <th class="p-3.5">Status</th>
+                <th class="p-3.5 text-right">PDF</th>
             </tr>
         </thead>
         <tbody class="divide-y divide-[#E2E8F0]">
@@ -27,9 +28,14 @@
                     <td class="p-3.5">
                         <span class="px-2 py-0.5 rounded-full font-mono text-[10px] {{ $inv->status === 'paid' ? 'bg-[#0F8B8D]/10 text-[#0F8B8D]' : 'bg-amber-50 text-amber-800' }}">{{ strtoupper($inv->status) }}</span>
                     </td>
+                    <td class="p-3.5 text-right">
+                        <a href="{{ route('portal.invoices.pdf', $inv) }}" target="_blank" class="px-2.5 py-1 rounded-[6px] border border-[#E2E8F0] hover:border-[#0F8B8D] text-[#172B4D] font-semibold">
+                            <i class="fa-regular fa-file-pdf text-red-600 mr-1"></i>Download PDF
+                        </a>
+                    </td>
                 </tr>
             @empty
-                <tr><td colspan="6" class="p-6 text-center text-[#64748B]">No invoices issued yet.</td></tr>
+                <tr><td colspan="7" class="p-6 text-center text-[#64748B]">No invoices issued yet.</td></tr>
             @endforelse
         </tbody>
     </table>

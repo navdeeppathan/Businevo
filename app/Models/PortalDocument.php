@@ -14,6 +14,7 @@ class PortalDocument extends Model
     protected $fillable = [
         'tenant_id',
         'client_id',
+        'folder_id',
         'uploaded_by',
         'title',
         'file_path',
@@ -32,6 +33,11 @@ class PortalDocument extends Model
     public function client(): BelongsTo
     {
         return $this->belongsTo(Client::class);
+    }
+
+    public function folder(): BelongsTo
+    {
+        return $this->belongsTo(ClientFolder::class, 'folder_id');
     }
 
     public function uploader(): BelongsTo
