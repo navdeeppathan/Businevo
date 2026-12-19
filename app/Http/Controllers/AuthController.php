@@ -14,19 +14,19 @@ use Illuminate\View\View;
 
 class AuthController extends Controller
 {
-    public function showLogin(): View|RedirectResponse
+    public function showLogin(Request $request): View|RedirectResponse
     {
         if (Auth::check()) {
             return redirect()->route('app.dashboard');
         }
 
-        $practice = PracticeSetting::current();
-        $emojis = $practice->emojis ?: ['👋', '🙌', '💪'];
-        $emoji = $practice->use_emojis ? $emojis[array_rand($emojis)] : '';
+        $tenant = $request->filled('firm')
+            ? \App\Models\Tenant::where('slug', $request->string('firm')->trim()->toString())->first()
+            : null;
 
         return view('auth.login', [
-            'practice' => $practice,
-            'emoji' => $emoji,
+            'tenant' => $tenant,
+            'emoji' => '👋',
         ]);
     }
 

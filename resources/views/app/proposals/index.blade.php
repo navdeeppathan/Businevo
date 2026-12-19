@@ -123,9 +123,14 @@
                             <div class="font-semibold text-[#163A3A]">{{ $l->title }}</div>
                             <div class="text-xs font-appMono text-[#526568]">{{ $l->reference }} &middot; {{ ucfirst(str_replace('_', ' ', $l->type)) }} &middot; {{ strtoupper($l->status) }}</div>
                         </div>
-                        <a href="{{ route('public.sign.show', $l->signing_token) }}" target="_blank" class="px-3 py-1.5 rounded-[8px] bg-[#0F766E] hover:bg-[#0D9488] text-white text-xs font-semibold transition-colors">
-                            {{ $l->status === 'signed' ? 'View Signed Audit' : 'Open E-Sign Link' }}
-                        </a>
+                        <div class="flex items-center gap-2">
+                            <a href="{{ route('app.letters.pdf', $l) }}" target="_blank" class="px-3 py-1.5 rounded-[8px] border border-[#E2E8F0] hover:border-[#0F766E] text-[#163A3A] text-xs font-semibold">
+                                <i class="fa-regular fa-file-pdf text-red-600 mr-1"></i>PDF
+                            </a>
+                            <a href="{{ route('public.sign.show', $l->signing_token) }}" target="_blank" class="px-3 py-1.5 rounded-[8px] bg-[#0F766E] hover:bg-[#0D9488] text-white text-xs font-semibold transition-colors">
+                                {{ $l->status === 'signed' ? 'View Signed Audit' : 'Open E-Sign Link' }}
+                            </a>
+                        </div>
                     </div>
                 @endforeach
             </div>

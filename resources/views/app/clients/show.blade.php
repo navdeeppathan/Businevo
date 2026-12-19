@@ -1080,7 +1080,12 @@
                                 <div class="font-semibold text-[#163A3A]">{{ $l->title }}</div>
                                 <div class="font-appMono text-[#526568]">{{ $l->reference }} &middot; {{ ucfirst(str_replace('_', ' ', $l->type)) }} &middot; {{ strtoupper($l->status) }}</div>
                             </div>
-                            <a href="{{ route('public.sign.show', $l->signing_token) }}" target="_blank" class="font-semibold text-[#0F766E] hover:underline">Open E-Sign Link &rsaquo;</a>
+                            <div class="flex items-center gap-3">
+                                <a href="{{ route('app.letters.pdf', $l) }}" target="_blank" class="px-2.5 py-1 rounded border border-[#E2E8F0] hover:border-[#0F766E] text-[#163A3A] font-semibold">
+                                    <i class="fa-regular fa-file-pdf text-red-600 mr-1"></i>PDF
+                                </a>
+                                <a href="{{ route('public.sign.show', $l->signing_token) }}" target="_blank" class="font-semibold text-[#0F766E] hover:underline">Open E-Sign Link &rsaquo;</a>
+                            </div>
                         </div>
                     @empty
                         <p class="py-3 text-[#94A3A8]">No letters or signing requests yet.</p>

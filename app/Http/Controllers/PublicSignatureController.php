@@ -27,47 +27,27 @@ class PublicSignatureController extends Controller
         ]);
     }
 
-    public function signLetter(Request $request, string $token): RedirectResponse
+    public function signLetter(Request $request, string $token, \App\Services\EngagementLetterDeliveryService $delivery): RedirectResponse
     {
-        $letter = EngagementLetter::with(['client', 'proposal'])->where('signing_token', $token)->firstOrFail();
+        $letter = EngagementLetter::with(['client', 'proposal.deal'])->where('signing_token', $token)->firstOrFail();
 
         if ($letter->status === 'signed') {
             return back()->with('status', 'This document has already been signed.');
         }
 
-        $validated = $request->validate([
-            'signed_by' => ['required', 'string', 'max:120'],
-            'signature_data' => ['nullable', 'string'],
-            'agree_terms' => ['accepted'],
-        ]);
-
-        $letter->update([
-            'status' => 'signed',
-            'signed_at' => now(),
-            'signed_by' => $validated['signed_by'],
-            'signed_ip' => $request->ip(),
-            'signature_data' => $validated['signature_data'] ?? $validated['signed_by'],
-        ]);
-
-        if ($letter->proposal) {
-            $letter->proposal->update([
-                'status' => 'signed',
-                'signed_at' => now(),
-                'signed_by_name' => $validated['signed_by'],
-                'signed_ip' => $request->ip(),
-            ]);
-
-            if ($letter->proposal->deal) {
-                $letter->proposal->deal->update([
-                    'stage' => 'signed',
-                    'probability' => 100,
-                ]);
-            }
-        }
-
-        $letter->client->update(['status' => 'active']);
+        $delivery->applySignature($letter, $request);
 
         return back()->with('status', 'Thank you! Document signed electronically with full audit trail.');
+    }
+
+    public function downloadPdf(string $token, \App\Services\EngagementLetterDeliveryService $delivery)
+    {
+        $letter = EngagementLetter::with('client')->where('signing_token', $token)->firstOrFail();
+
+        return response($delivery->generatePdfBytes($letter), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => "inline; filename=\"{$letter->reference}.pdf\"",
+        ]);
     }
 
     public function showForm(string $slug): View

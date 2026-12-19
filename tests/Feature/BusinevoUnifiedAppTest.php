@@ -80,6 +80,10 @@ class BusinevoUnifiedAppTest extends TestCase
 
         $this->actingAs($admin);
 
+        $this->get('/app/home')
+            ->assertOk()
+            ->assertHeader('Pragma', 'no-cache');
+
         foreach ([
             '/app/home',
             '/app/dashboard',

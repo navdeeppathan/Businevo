@@ -285,7 +285,7 @@ class ClientPortalController extends Controller
         return view('portal.agreements', compact('portalUser', 'client', 'tenant', 'letters'));
     }
 
-    public function signAgreement(Request $request, EngagementLetter $letter): RedirectResponse
+    public function signAgreement(Request $request, EngagementLetter $letter, \App\Services\EngagementLetterDeliveryService $delivery): RedirectResponse
     {
         [$portalUser, $client, $tenant] = $this->context();
 
@@ -295,48 +295,21 @@ class ClientPortalController extends Controller
             return back()->with('success', 'This agreement is already signed.');
         }
 
-        $validated = $request->validate([
-            'signed_by' => ['required', 'string', 'max:120'],
-            'agree_terms' => ['accepted'],
-        ]);
-
-        $letter->update([
-            'status' => 'signed',
-            'signed_at' => now(),
-            'signed_by' => $validated['signed_by'],
-            'signed_ip' => $request->ip(),
-            'signature_data' => $validated['signed_by'],
-        ]);
-
-        if ($letter->proposal) {
-            $letter->proposal->update([
-                'status' => 'signed',
-                'signed_at' => now(),
-                'signed_by_name' => $validated['signed_by'],
-                'signed_ip' => $request->ip(),
-            ]);
-
-            if ($letter->proposal->deal) {
-                $letter->proposal->deal->update([
-                    'stage' => 'signed',
-                    'probability' => 100,
-                ]);
-            }
-        }
-
-        $client->update(['status' => 'active', 'terms_accepted' => true]);
-
-        \App\Services\NotificationService::notifyFirm(
-            $tenant->id,
-            $client->id,
-            $client->manager_id,
-            'agreement_signed',
-            "Agreement Signed: {$client->company_name}",
-            "{$validated['signed_by']} signed {$letter->reference} in the Client Portal.",
-            route('app.clients.hub', ['client' => $client->id, 'section' => 'proposals'])
-        );
+        $delivery->applySignature($letter, $request);
 
         return back()->with('success', "Agreement {$letter->reference} signed electronically.");
+    }
+
+    public function downloadAgreementPdf(EngagementLetter $letter, \App\Services\EngagementLetterDeliveryService $delivery)
+    {
+        [$portalUser, $client, $tenant] = $this->context();
+
+        abort_unless($letter->client_id === $client->id && $letter->tenant_id === $tenant->id, 403);
+
+        return response($delivery->generatePdfBytes($letter), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => "inline; filename=\"{$letter->reference}.pdf\"",
+        ]);
     }
 
     public function deadlines(): View

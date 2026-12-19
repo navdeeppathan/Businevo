@@ -15,13 +15,23 @@
                     <h1 class="text-2xl font-bold text-[#163A3A] mt-1">{{ $letter->title }}</h1>
                     <div class="text-xs text-[#94A3A8] font-appMono mt-1">Ref: {{ $letter->reference }} &middot; Client: {{ $letter->client->company_name }}</div>
                 </div>
-                <span class="px-3 py-1 rounded-full text-xs font-appMono font-semibold {{ $letter->status === 'signed' ? 'bg-[#CCFBF1] text-[#0F766E]' : 'bg-amber-100 text-amber-800' }}">
-                    {{ strtoupper($letter->status) }}
-                </span>
+                <div class="flex items-center gap-2">
+                    <a href="{{ route('public.sign.pdf', $letter->signing_token) }}" target="_blank" class="px-3 py-1 rounded-[8px] border border-[#E2E8F0] hover:border-[#0F766E] text-[#163A3A] text-xs font-semibold">
+                        <i class="fa-regular fa-file-pdf text-red-600 mr-1"></i>Download PDF
+                    </a>
+                    <span class="px-3 py-1 rounded-full text-xs font-appMono font-semibold {{ $letter->status === 'signed' ? 'bg-[#CCFBF1] text-[#0F766E]' : 'bg-amber-100 text-amber-800' }}">
+                        {{ strtoupper($letter->status) }}
+                    </span>
+                </div>
             </div>
 
             @if(session('status'))
                 <div class="p-4 rounded-[10px] bg-[#CCFBF1]/50 border border-[#14B8A6] text-[#073B3A] text-sm font-medium">{{ session('status') }}</div>
+            @endif
+            @if($errors->any())
+                <div class="p-4 rounded-[10px] bg-red-50 border border-red-200 text-red-700 text-xs">
+                    <ul class="list-disc pl-4 space-y-0.5">@foreach($errors->all() as $err)<li>{{ $err }}</li>@endforeach</ul>
+                </div>
             @endif
 
             <div class="prose prose-sm max-w-none text-[#526568]">
@@ -31,25 +41,14 @@
             @if($letter->status === 'signed')
                 <div class="p-5 rounded-[12px] bg-[#CCFBF1]/45 border border-[#14B8A6] space-y-1 text-sm">
                     <div class="font-bold text-[#163A3A]"><i class="fa-solid fa-circle-check text-[#0F766E] mr-1"></i> Electronically Signed &amp; Verified</div>
-                    <div class="text-[#163A3A]">Signed by: <strong>{{ $letter->signed_by }}</strong></div>
+                    <div class="text-[#163A3A]">Signed by: <strong>{{ $letter->signed_by }}</strong> ({{ ucfirst($letter->signature_type ?? 'typed') }})</div>
                     <div class="text-xs font-appMono text-[#0F766E]">Timestamp: {{ $letter->signed_at?->format('d M Y H:i:s T') }} &middot; IP: {{ $letter->signed_ip }}</div>
                 </div>
             @else
-                <form method="POST" action="{{ route('public.sign.submit', $letter->signing_token) }}" class="pt-6 border-t border-[#E2E8F0] space-y-4">
-                    @csrf
-                    <h2 class="text-lg font-semibold text-[#163A3A]">Electronic Signature</h2>
-                    <div>
-                        <label class="block text-xs font-semibold text-[#163A3A] mb-1">Full Name of Signatory</label>
-                        <input type="text" name="signed_by" required placeholder="Type your full name to sign" class="w-full px-3.5 py-2.5 rounded-[8px] border border-[#E2E8F0] text-sm">
-                    </div>
-                    <label class="flex items-center gap-2.5 text-sm text-[#526568]">
-                        <input type="checkbox" name="agree_terms" value="1" required class="w-4 h-4">
-                        <span>I agree to the terms of this engagement and confirm my electronic signature is legally binding.</span>
-                    </label>
-                    <button type="submit" class="px-6 py-3 rounded-[8px] btn-teal-primary font-semibold text-sm">
-                        <i class="fa-solid fa-signature mr-1"></i> Sign &amp; Complete Document
-                    </button>
-                </form>
+                <div class="pt-4">
+                    <h2 class="text-lg font-semibold text-[#163A3A] mb-2">Electronic Signature</h2>
+                    <x-e-sign-pad :action="route('public.sign.submit', $letter->signing_token)" :default-name="$letter->client?->contact_name ?? ''" submit-label="Sign & Complete Document" button-class="px-6 py-2.5 rounded-[8px] btn-teal-primary font-semibold text-sm" />
+                </div>
             @endif
         </div>
     </div>

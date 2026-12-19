@@ -29,6 +29,7 @@ class EngagementLetter extends Model
         'signed_at',
         'signed_by',
         'signed_ip',
+        'signature_type',
         'signature_data',
     ];
 

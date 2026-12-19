@@ -92,7 +92,7 @@ class ProposalController extends Controller
             ->map(fn ($i) => "<li><strong>{$i['name']}</strong> — £" . number_format($i['annual'], 0) . "/yr</li>")
             ->implode('');
 
-        EngagementLetter::create([
+        $letter = EngagementLetter::create([
             'proposal_id' => $proposal->id,
             'client_id' => $client->id,
             'type' => 'engagement',
@@ -110,6 +110,8 @@ class ProposalController extends Controller
         }
 
         if ($sendNow) {
+            app(\App\Services\EngagementLetterDeliveryService::class)->sendToClient($letter);
+
             \App\Services\NotificationService::notifyClient(
                 $client,
                 'proposal_sent',
@@ -151,6 +153,8 @@ class ProposalController extends Controller
             $letter->client->update(['status' => 'disengaged']);
         }
 
+        app(\App\Services\EngagementLetterDeliveryService::class)->sendToClient($letter);
+
         \App\Services\NotificationService::notifyClient(
             $letter->client,
             'letter_sent',
@@ -159,6 +163,14 @@ class ProposalController extends Controller
             route('portal.agreements')
         );
 
-        return back()->with('success', "Letter {$letter->reference} created and ready for client e-signature.");
+        return back()->with('success', "Letter {$letter->reference} created, emailed with PDF, and ready for client e-signature.");
+    }
+
+    public function downloadLetterPdf(EngagementLetter $letter, \App\Services\EngagementLetterDeliveryService $delivery)
+    {
+        return response($delivery->generatePdfBytes($letter), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => "inline; filename=\"{$letter->reference}.pdf\"",
+        ]);
     }
 }

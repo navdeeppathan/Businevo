@@ -63,6 +63,7 @@ Route::get('/api/diag', [AuthController::class, 'diag']);
 // --------------------------------------------------------------------------
 Route::get('/sign/{token}', [PublicSignatureController::class, 'showLetter'])->name('public.sign.show');
 Route::post('/sign/{token}', [PublicSignatureController::class, 'signLetter'])->name('public.sign.submit');
+Route::get('/sign/{token}/pdf', [PublicSignatureController::class, 'downloadPdf'])->name('public.sign.pdf');
 Route::get('/forms/public/{slug}', [PublicSignatureController::class, 'showForm'])->name('public.form.show');
 Route::post('/forms/public/{slug}', [PublicSignatureController::class, 'submitForm'])->name('public.form.submit');
 Route::get('/portal-qr/{token}', [PublicSignatureController::class, 'showPortalQr'])->name('public.portal.qr');
@@ -74,7 +75,7 @@ Route::prefix('portal')->name('portal.')->group(function () {
     Route::get('/login', [PortalAuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [PortalAuthController::class, 'login'])->name('login.submit');
 
-    Route::middleware('auth:client_portal')->group(function () {
+    Route::middleware(['auth:client_portal', 'prevent.back'])->group(function () {
         Route::post('/logout', [PortalAuthController::class, 'logout'])->name('logout');
         Route::post('/password', [PortalAuthController::class, 'updatePassword'])->name('password.update');
 
@@ -87,6 +88,7 @@ Route::prefix('portal')->name('portal.')->group(function () {
         Route::get('/documents/{document}/download', [ClientPortalController::class, 'downloadDocument'])->name('documents.download');
         Route::get('/agreements', [ClientPortalController::class, 'agreements'])->name('agreements');
         Route::post('/agreements/{letter}/sign', [ClientPortalController::class, 'signAgreement'])->name('agreements.sign');
+        Route::get('/agreements/{letter}/pdf', [ClientPortalController::class, 'downloadAgreementPdf'])->name('agreements.pdf');
         Route::get('/deadlines', [ClientPortalController::class, 'deadlines'])->name('deadlines');
         Route::get('/invoices', [ClientPortalController::class, 'invoices'])->name('invoices');
         Route::get('/invoices/{invoice}/pdf', [ClientPortalController::class, 'downloadInvoicePdf'])->name('invoices.pdf');
@@ -103,7 +105,7 @@ Route::prefix('portal')->name('portal.')->group(function () {
 // --------------------------------------------------------------------------
 // 4. Unified Practice Management Workspace (/app/*)
 // --------------------------------------------------------------------------
-Route::middleware('auth')->prefix('app')->name('app.')->group(function () {
+Route::middleware(['auth', 'prevent.back'])->prefix('app')->name('app.')->group(function () {
     Route::get('/', fn () => redirect()->route('app.home'));
     Route::get('/home', [HomeController::class, 'index'])->name('home');
 
@@ -173,6 +175,7 @@ Route::middleware('auth')->prefix('app')->name('app.')->group(function () {
         Route::get('/proposals', [ProposalController::class, 'index'])->name('proposals.index');
         Route::post('/proposals', [ProposalController::class, 'store'])->name('proposals.store');
         Route::post('/letters', [ProposalController::class, 'generateSpecialLetter'])->name('letters.store');
+        Route::get('/letters/{letter}/pdf', [ProposalController::class, 'downloadLetterPdf'])->name('letters.pdf');
     });
 
     Route::middleware('module:jobs')->group(function () {

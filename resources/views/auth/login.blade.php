@@ -3,46 +3,49 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Businevo - {{ $practice->practice_name }}</title>
+    <title>Businevo &mdash; {{ $tenant ? $tenant->name : 'Practice Login' }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="font-app min-h-screen flex flex-col justify-between p-4 sm:p-8"
-      style="background: linear-gradient({{ $practice->gradient_deg }}deg, {{ $practice->gradient_from ?: '#073B3A' }}, {{ $practice->gradient_to ?: '#0F766E' }});"
+      style="background: linear-gradient(135deg, #073B3A, #0F766E);"
       x-data="{ showPass: false, email: '{{ old('email') }}', password: '' }">
 
     <div class="max-w-[960px] w-full mx-auto my-auto">
         <div class="bg-white rounded-[20px] overflow-hidden shadow-2xl border border-[#E2E8F0] grid md:grid-cols-2 min-h-[560px]">
-            {{-- Left Practice Hero Panel --}}
+            {{-- Left Platform / Firm Hero Panel --}}
             <aside class="bg-[#073B3A] text-white p-8 sm:p-10 flex flex-col justify-between relative overflow-hidden">
                 <div class="space-y-4 relative z-10">
                     <a href="{{ route('home') }}" class="inline-flex items-center gap-2 text-xs font-appMono text-[#CCFBF1]/80 hover:text-white">
                         <i class="fa-solid fa-arrow-left"></i> Back to main website
                     </a>
                     <div class="pt-6">
-                        <div class="text-xs font-appMono uppercase tracking-wider text-[#14B8A6]">Practice Workspace</div>
-                        <h2 class="text-3xl font-bold mt-2 tracking-tight text-white">{{ $practice->practice_name }}</h2>
-                        <p class="text-sm text-[#CCFBF1]/80 mt-2">{{ $practice->business_type }} &middot; Unified Practice Management</p>
+                        <div class="text-xs font-appMono uppercase tracking-wider text-[#14B8A6]">
+                            {{ $tenant ? 'Practice Workspace' : 'Businevo SaaS Platform' }}
+                        </div>
+                        <h2 class="text-3xl font-bold mt-2 tracking-tight text-white">
+                            {{ $tenant ? $tenant->name : 'Businevo' }}
+                        </h2>
+                        <p class="text-sm text-[#CCFBF1]/80 mt-2">
+                            {{ $tenant ? (($tenant->entity_type ?: 'Accounting Practice') . ' · Dedicated Firm Workspace') : 'Multi-Tenant Accounting Practice Management' }}
+                        </p>
                     </div>
                 </div>
 
-                <div class="space-y-3 relative z-10 pt-8 border-t border-white/15 text-xs text-[#CCFBF1]/80">
-                    @if($practice->trialDaysRemaining() > 0)
-                        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 text-white font-appMono">
-                            <span class="w-2 h-2 rounded-full bg-[#14B8A6]"></span>
-                            {{ $practice->trialDaysRemaining() }} days left on 28-day free trial
-                        </div>
-                    @endif
-                    <div class="bg-white/10 rounded-[12px] p-3.5 space-y-1.5">
-                        <div class="font-semibold text-white">Local Demo Account</div>
-                        <div class="font-appMono">Email: admin@bisnoiapp.test</div>
-                        <div class="font-appMono">Password: password</div>
-                        <button type="button" @click="email = 'admin@bisnoiapp.test'; password = 'password';"
-                                class="mt-1 px-2.5 py-1 rounded bg-[#14B8A6] hover:bg-[#0D9488] text-[#073B3A] hover:text-white font-semibold text-[11px] transition">
-                            Auto-fill demo credentials
-                        </button>
+                <div class="space-y-2.5 relative z-10 pt-8 border-t border-white/15 text-xs text-[#CCFBF1]/85">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-shield-halved text-[#14B8A6] w-4"></i>
+                        <span>Strictly isolated multi-tenant firm workspaces</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-file-signature text-[#14B8A6] w-4"></i>
+                        <span>Client Portal, PDF Invoicing &amp; 3-Mode E-Signatures</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <i class="fa-regular fa-calendar-check text-[#14B8A6] w-4"></i>
+                        <span>Companies House sync, Deadlines &amp; Automated Reminders</span>
                     </div>
                 </div>
             </aside>
@@ -99,7 +102,7 @@
 
                 <footer class="pt-6 border-t border-[#E2E8F0] flex items-center justify-between text-[11px] text-[#94A3A8]">
                     <span class="font-appMono uppercase tracking-wider font-semibold text-[#526568]">POWERED BY BUSINEVO</span>
-                    <span class="font-appMono">Laravel 10 &middot; bisnoiapp</span>
+                    <span class="font-appMono">Secure Multi-Tenant Access</span>
                 </footer>
             </main>
         </div>
