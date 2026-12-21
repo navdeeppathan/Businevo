@@ -7,10 +7,6 @@
     <section class="bg-gradient-to-b from-white to-eg-tint pt-14 pb-20 border-b border-eg-border">
         <div class="max-w-[1360px] mx-auto px-6 grid lg:grid-cols-12 gap-12 items-center">
             <div class="lg:col-span-6 space-y-6">
-                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-eg-border shadow-eg-sm">
-                    <span class="w-2 h-2 rounded-full bg-eg-green"></span>
-                    <span class="font-mono text-xs text-eg-navy">ICB LUCA Award Winner &middot; 2,400+ UK Firms</span>
-                </div>
                 <h1 class="text-eg-navy font-medium leading-[1.05] tracking-[-0.025em] text-[42px] sm:text-[54px] lg:text-[64px]">
                     Practice management software for accountants &amp; bookkeepers
                 </h1>

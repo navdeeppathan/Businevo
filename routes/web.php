@@ -20,7 +20,6 @@ use App\Http\Controllers\MarketingController;
 use App\Http\Controllers\Portal\ClientPortalController;
 use App\Http\Controllers\Portal\PortalAuthController;
 use App\Http\Controllers\PublicSignatureController;
-use App\Http\Controllers\ToolsController;
 use Illuminate\Support\Facades\Route;
 
 // --------------------------------------------------------------------------
@@ -34,14 +33,6 @@ Route::get('/pricing', [MarketingController::class, 'pricing'])->name('pricing')
 Route::get('/watch-demo', [MarketingController::class, 'watchDemo'])->name('watch-demo');
 Route::get('/claude', [MarketingController::class, 'claude'])->name('claude');
 Route::match(['get', 'post'], '/contact-us', [MarketingController::class, 'contact'])->name('contact');
-
-// Free Browser-Side Utilities
-Route::prefix('tools')->name('tools.')->group(function () {
-    Route::get('/', [ToolsController::class, 'index'])->name('index');
-    Route::get('/company-deadlines-calculator', [ToolsController::class, 'deadlines'])->name('deadlines');
-    Route::get('/mtd-income-tax-checker', [ToolsController::class, 'mtd'])->name('mtd');
-    Route::get('/engagement-letter-builder', [ToolsController::class, 'loeBuilder'])->name('loe');
-});
 
 // --------------------------------------------------------------------------
 // 2. Unified Auth & 28-Day Free Trial Onboarding (No Multi-Tenancy)

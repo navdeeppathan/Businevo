@@ -75,33 +75,7 @@
                 </div>
 
                 <a href="{{ route('pricing') }}" class="py-2 hover:text-eg-g7">Pricing</a>
-
-                <div class="relative" @mouseenter="openDropdown = 'tools'" @mouseleave="openDropdown = null">
-                    <a href="{{ route('tools.index') }}" class="py-2 hover:text-eg-g7 inline-flex items-center gap-1">
-                        Free Tools
-                        <svg class="w-3.5 h-3.5 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                    </a>
-                    <div x-show="openDropdown === 'tools'" x-transition class="absolute left-0 top-full pt-2 w-[310px]" style="display: none;">
-                        <div class="bg-white rounded-[16px] border border-eg-border shadow-eg-xl p-4 space-y-2 text-[13px]">
-                            <a href="{{ route('tools.deadlines') }}" class="block p-2.5 rounded-[8px] hover:bg-eg-tint">
-                                <div class="font-semibold text-eg-navy">Company Filing Deadlines</div>
-                                <div class="text-[11px] text-eg-muted">Accounts, CT600 &amp; CS01 calculator + .ics</div>
-                            </a>
-                            <a href="{{ route('tools.mtd') }}" class="block p-2.5 rounded-[8px] hover:bg-eg-tint">
-                                <div class="font-semibold text-eg-navy">MTD for Income Tax Checker</div>
-                                <div class="text-[11px] text-eg-muted">Single or bulk cohort checker + CSV export</div>
-                            </a>
-                            <a href="{{ route('tools.loe') }}" class="block p-2.5 rounded-[8px] hover:bg-eg-tint">
-                                <div class="font-semibold text-eg-navy">Engagement Letter Builder</div>
-                                <div class="text-[11px] text-eg-muted">4-step sample fee &amp; LoE generator</div>
-                            </a>
-                            <a href="{{ route('claude') }}" class="block p-2.5 rounded-[8px] hover:bg-eg-tint">
-                                <div class="font-semibold text-eg-navy">AI for Accountants (Claude)</div>
-                                <div class="text-[11px] text-eg-muted">5-step toolkit &amp; 7 practice prompts</div>
-                            </a>
-                        </div>
-                    </div>
-                </div>
+                <a href="{{ route('claude') }}" class="py-2 hover:text-eg-g7">AI for Accountants</a>
 
                 <a href="{{ route('watch-demo') }}" class="py-2 hover:text-eg-g7">Watch demo</a>
                 <a href="{{ route('contact') }}" class="py-2 hover:text-eg-g7">Contact</a>
@@ -129,7 +103,6 @@
             <a href="{{ route('features.index') }}" class="block py-1.5 font-medium text-[#163A3A] hover:text-[#0F766E]">Features</a>
             <a href="{{ route('integrations') }}" class="block py-1.5 font-medium text-[#163A3A] hover:text-[#0F766E]">Integrations</a>
             <a href="{{ route('pricing') }}" class="block py-1.5 font-medium text-[#163A3A] hover:text-[#0F766E]">Pricing</a>
-            <a href="{{ route('tools.index') }}" class="block py-1.5 font-medium text-[#163A3A] hover:text-[#0F766E]">Free Tools</a>
             <a href="{{ route('claude') }}" class="block py-1.5 font-medium text-[#163A3A] hover:text-[#0F766E]">AI for Accountants</a>
             <a href="{{ route('watch-demo') }}" class="block py-1.5 font-medium text-[#163A3A] hover:text-[#0F766E]">Watch demo</a>
             <a href="{{ route('contact') }}" class="block py-1.5 font-medium text-[#163A3A] hover:text-[#0F766E]">Contact us</a>
@@ -170,18 +143,8 @@
                     <li><a href="{{ route('pricing') }}" class="hover:text-white">Pricing</a></li>
                     <li><a href="{{ route('features.index') }}" class="hover:text-white">All 31 Features</a></li>
                     <li><a href="{{ route('integrations') }}" class="hover:text-white">Integrations</a></li>
-                    <li><a href="{{ route('tools.index') }}" class="hover:text-white">Free Tools</a></li>
                     <li><a href="{{ route('claude') }}" class="hover:text-white">AI for Accountants</a></li>
                     <li><a href="{{ route('watch-demo') }}" class="hover:text-white">Watch the demo</a></li>
-                </ul>
-            </div>
-
-            <div>
-                <h6 class="font-mono text-xs uppercase tracking-wider text-eg-green mb-3">Free Calculators</h6>
-                <ul class="space-y-2 text-white/80">
-                    <li><a href="{{ route('tools.deadlines') }}" class="hover:text-white">Company Deadlines</a></li>
-                    <li><a href="{{ route('tools.mtd') }}" class="hover:text-white">MTD Income Tax Checker</a></li>
-                    <li><a href="{{ route('tools.loe') }}" class="hover:text-white">Engagement Letter Builder</a></li>
                 </ul>
             </div>
 

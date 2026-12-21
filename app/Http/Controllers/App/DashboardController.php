@@ -3,19 +3,18 @@
 namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
-use App\Models\AmlCheck;
+use App\Models\AppNotification;
 use App\Models\Client;
 use App\Models\ClientEngagement;
-use App\Models\Deal;
 use App\Models\EngagementDeadline;
 use App\Models\EngagementDocument;
 use App\Models\EngagementLetter;
-use App\Models\Integration;
 use App\Models\Invoice;
 use App\Models\PracticeJob;
 use App\Models\PracticeSetting;
 use App\Models\Service;
 use App\Models\TimeLog;
+use App\Models\User;
 use App\Services\PracticeAiInsightsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,134 +22,155 @@ use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(PracticeAiInsightsService $ai): View
+    public function index(Request $request, PracticeAiInsightsService $ai): View
     {
         $practice = PracticeSetting::current();
-        $userId = auth()->id();
+        $user = auth()->user();
+        $userId = $user->id;
+        $months = in_array((int) $request->get('months', 6), [3, 6, 12], true) ? (int) $request->get('months', 6) : 6;
 
-        $myOverdue = PracticeJob::where('assigned_to', $userId)
-            ->where('phase', '!=', 'completed')
-            ->whereDate('due_date', '<', now()->toDateString())
-            ->count();
-
-        $allOpenJobs = PracticeJob::with('workflow.service')
+        $allOpenJobs = PracticeJob::with(['client', 'assignee'])
             ->where('phase', '!=', 'completed')
             ->get();
 
-        $jobStats = fn (callable $filter) => [
-            'overdue' => $allOpenJobs->filter($filter)->filter(fn ($j) => $j->due_date && $j->due_date->isPast())->count(),
-            'd1' => $allOpenJobs->filter($filter)->filter(fn ($j) => $j->due_date && $j->due_date->isBetween(now(), now()->addDays(2)))->count(),
-            'd2' => $allOpenJobs->filter($filter)->filter(fn ($j) => $j->due_date && $j->due_date->isBetween(now()->addDays(2), now()->addDays(4)))->count(),
-            'd3' => $allOpenJobs->filter($filter)->filter(fn ($j) => $j->due_date && $j->due_date->isBetween(now()->addDays(4), now()->addDays(7)))->count(),
-            'd4' => $allOpenJobs->filter($filter)->count(),
-        ];
-
-        $hasService = fn (string $needle) => fn ($j) => str_contains(
-            strtolower($j->title . ' ' . ($j->workflow?->name ?? '') . ' ' . ($j->workflow?->service?->name ?? '')),
-            strtolower($needle)
-        );
-
-        // Dynamic Work by Firm Services (zero hardcoding)
-        $jobWidgets = [
-            ['title' => 'My Work', 'stats' => $jobStats(fn ($j) => $j->assigned_to === $userId), 'sub' => '(assigned to you)', 'filter' => ['assigned_to' => $userId]],
-        ];
-
-        $firmServices = Service::where('is_active', true)->orderBy('name')->get();
-        foreach ($firmServices as $svc) {
-            $jobWidgets[] = [
-                'title' => $svc->name,
-                'stats' => $jobStats($hasService($svc->name)),
-                'sub' => ucfirst($svc->frequency ?? 'custom'),
-                'filter' => ['q' => $svc->name],
-            ];
-        }
-
-        $jobWidgets[] = ['title' => 'All Open Tasks', 'stats' => $jobStats(fn () => true), 'sub' => 'entire practice', 'filter' => []];
-
-        // Executive KPIs
-        $unbilledLogs = TimeLog::where('is_billable', true)->where('is_invoiced', false)->where('duration_minutes', '>', 0)->get();
+        // 1. 4 Executive KPIs
+        $unbilledLogs = TimeLog::where('is_billable', true)
+            ->where('is_invoiced', false)
+            ->where('duration_minutes', '>', 0)
+            ->get();
         $unbilledMinutes = (int) $unbilledLogs->sum('duration_minutes');
         $unbilledAmount = round($unbilledLogs->sum(fn ($t) => ($t->duration_minutes / 60) * (float) $t->hourly_rate), 2);
 
+        $paidThisMonth = (float) Invoice::where('status', 'paid')
+            ->whereMonth('issue_date', now()->month)
+            ->whereYear('issue_date', now()->year)
+            ->sum('total');
+        $paidLastMonth = (float) Invoice::where('status', 'paid')
+            ->whereMonth('issue_date', now()->subMonth()->month)
+            ->whereYear('issue_date', now()->subMonth()->year)
+            ->sum('total');
+        $receiptDeltaPct = $paidLastMonth > 0
+            ? (int) round((($paidThisMonth - $paidLastMonth) / $paidLastMonth) * 100)
+            : ($paidThisMonth > 0 ? 100 : 0);
+
+        $aiSummary = $ai->generateSummary();
+
         $kpis = [
-            'active_clients' => Client::where('status', 'active')->count(),
             'total_clients' => Client::count(),
-            'onboarding_clients' => Client::whereIn('status', ['onboarding', 'prospect'])->count(),
-            'recurring_revenue' => (float) ClientEngagement::where('status', 'active')->sum('total_fee'),
+            'clients_this_month' => Client::whereMonth('created_at', now()->month)->whereYear('created_at', now()->year)->count(),
             'paid_invoices' => (float) Invoice::where('status', 'paid')->sum('total'),
+            'receipt_delta_pct' => $receiptDeltaPct,
             'outstanding_invoices' => (float) Invoice::whereIn('status', ['sent', 'overdue'])->sum('total'),
+            'overdue_invoices_count' => Invoice::where('status', 'overdue')->count(),
             'unbilled_hours' => round($unbilledMinutes / 60, 1),
             'unbilled_amount' => $unbilledAmount,
-            'health_score' => $ai->generateSummary()['health_score'],
+            'health_score' => $aiSummary['health_score'],
+            'ai_headline' => $aiSummary['headline'],
         ];
 
-        // Actionable Bottlenecks & Compliance
-        $pendingApprovals = [
-            'l1_needed' => $allOpenJobs->whereIn('approval_status', ['none', 'rejected', null, ''])->count(),
-            'l2_needed' => $allOpenJobs->where('approval_status', 'l1_approved')->count(),
-        ];
+        // 2. Cash Flow Overview (Collected vs Outstanding across 3/6/12 months)
+        $cashflowMonths = collect(range($months - 1, 0))->map(function ($back) {
+            $m = now()->subMonths($back);
+            $collected = (float) Invoice::where('status', 'paid')
+                ->whereMonth('issue_date', $m->month)
+                ->whereYear('issue_date', $m->year)
+                ->sum('total');
+            $pending = (float) Invoice::whereIn('status', ['sent', 'overdue'])
+                ->whereMonth('issue_date', $m->month)
+                ->whereYear('issue_date', $m->year)
+                ->sum('total');
 
-        $deadlinesSummary = [
-            'statutory_due_7' => EngagementDeadline::where('status', '!=', 'completed')
-                ->where('deadline_category', 'statutory')
-                ->whereDate('due_date', '<=', now()->addDays(7)->toDateString())
-                ->count(),
-            'internal_due_7' => EngagementDeadline::where('status', '!=', 'completed')
-                ->where('deadline_category', '!=', 'statutory')
-                ->whereDate('due_date', '<=', now()->addDays(7)->toDateString())
-                ->count(),
-        ];
+            return [
+                'label' => $m->format('M'),
+                'collected' => $collected,
+                'pending' => $pending,
+            ];
+        });
+        $maxCashflow = max(100, (float) $cashflowMonths->max(fn ($r) => max($r['collected'], $r['pending'])));
 
-        $docBottlenecks = [
-            'requested' => EngagementDocument::where('status', 'requested')->count(),
-            'needs_verify' => EngagementDocument::where('status', 'uploaded')->count(),
-        ];
+        // 3. Row 3 Card 1: Pending Approvals & Actions
+        $pendingActions = $allOpenJobs
+            ->filter(fn ($j) => ($j->due_date && $j->due_date->isPast()) || in_array($j->approval_status, ['none', 'rejected', 'l1_approved', null, ''], true))
+            ->sortBy('due_date')
+            ->take(4)
+            ->map(function ($j) {
+                $isOverdue = $j->due_date && $j->due_date->isPast();
+                $badge = $isOverdue
+                    ? 'Overdue'
+                    : ($j->approval_status === 'l1_approved' ? 'L2 Approve' : 'Needs Review');
+                $badgeClass = $isOverdue
+                    ? 'bg-red-50 text-red-600'
+                    : 'bg-amber-50 text-amber-700';
 
-        $connectedIntegrations = Integration::whereIn('key', ['xero', 'quickbooks', 'freeagent'])->get()->keyBy('key');
+                return [
+                    'title' => $j->title,
+                    'sub' => ($j->client?->company_name ?? 'Practice') . ($j->due_date ? ' · Due ' . $j->due_date->format('d M') : ''),
+                    'badge' => $badge,
+                    'badge_class' => $badgeClass,
+                    'url' => route('app.jobs.index', ['client_id' => $j->client_id]),
+                ];
+            })->values();
 
-        $runningTimer = TimeLog::with(['client', 'job'])
-            ->where('user_id', $userId)
-            ->where('is_running', true)
-            ->latest()
-            ->first();
+        // 4. Row 3 Card 2: Upcoming Deadlines
+        $upcomingDeadlines = EngagementDeadline::with('client')
+            ->where('status', '!=', 'completed')
+            ->orderBy('due_date')
+            ->take(4)
+            ->get()
+            ->map(function ($dl) {
+                $isOverdue = $dl->due_date && $dl->due_date->isPast();
 
-        return view('app.dashboard', [
-            'practice' => $practice,
-            'runningTimer' => $runningTimer,
-            'kpis' => $kpis,
-            'jobWidgets' => $jobWidgets,
-            'pendingApprovals' => $pendingApprovals,
-            'deadlinesSummary' => $deadlinesSummary,
-            'docBottlenecks' => $docBottlenecks,
-            'connectedIntegrations' => $connectedIntegrations,
-            'jobsNeedingHelp' => $jobStats(fn ($j) => $j->phase === 'help_needed'),
-            'waitingOnClientCount' => $allOpenJobs->where('phase', 'waiting_on_client')->count(),
-            'unsignedLoe' => EngagementLetter::where('type', 'engagement')->where('status', 'sent')->count(),
-            'unsignedLod' => EngagementLetter::where('type', 'disengagement')->where('status', 'sent')->count(),
-            'dealsStats' => [
-                'open' => Deal::whereNotIn('stage', ['signed', 'lost'])->count(),
-                'won' => Deal::where('stage', 'signed')->count(),
-                'lost' => Deal::where('stage', 'lost')->count(),
-            ],
-            'biometricCount' => AmlCheck::count(),
-            'unreachable' => [
-                'no_email' => Client::whereNull('contact_email')->orWhere('contact_email', '')->count(),
-                'no_phone' => Client::whereNull('contact_phone')->orWhere('contact_phone', '')->count(),
-            ],
-            'payments' => [
-                'failed' => Invoice::where('status', 'overdue')->count(),
-                'pending' => Invoice::where('status', 'sent')->count(),
-            ],
-            'portalUsers' => [
-                'not_invited' => Client::where('portal_enabled', false)->count(),
-                'pending' => Client::where('status', 'onboarding')->count(),
-            ],
-            'missingInfo' => [
-                'no_due_date' => PracticeJob::where('phase', '!=', 'completed')->whereNull('due_date')->count(),
-                'no_staff' => PracticeJob::where('phase', '!=', 'completed')->whereNull('assigned_to')->count(),
-            ],
-            'myOverdue' => $myOverdue,
-        ]);
+                return [
+                    'title' => $dl->title,
+                    'date_label' => ($dl->due_date ? $dl->due_date->format('d M Y') : 'TBD') . ' · ' . ($dl->client?->company_name ?? 'Client'),
+                    'badge' => $isOverdue ? 'Overdue' : 'Due Soon',
+                    'badge_class' => $isOverdue ? 'bg-red-50 text-red-600' : 'bg-[#CCFBF1] text-[#0F766E]',
+                    'url' => route('app.clients.hub', ['client' => $dl->client_id, 'section' => 'engagements']),
+                ];
+            });
+
+        // 5. Row 3 Card 3: Recent Activity
+        $recentActivity = AppNotification::forFirm()->latest()->take(4)->get();
+
+        // 6. Bottom Smart Tip Banner
+        if ($kpis['overdue_invoices_count'] > 0) {
+            $smartTip = [
+                'text' => "{$kpis['overdue_invoices_count']} invoice(s) are overdue. Please review and follow up on receivables.",
+                'cta' => 'View Overdue',
+                'url' => route('app.invoicing.index'),
+            ];
+        } elseif ($pendingActions->count() > 0) {
+            $smartTip = [
+                'text' => "{$pendingActions->count()} job(s) are awaiting review or past due on your workflow board.",
+                'cta' => 'Review Jobs',
+                'url' => route('app.jobs.index'),
+            ];
+        } elseif ($kpis['unbilled_hours'] > 0) {
+            $smartTip = [
+                'text' => "You have {$kpis['unbilled_hours']} unbilled billable hour(s) (£" . number_format($kpis['unbilled_amount'], 0) . ') ready to invoice.',
+                'cta' => 'Convert to Invoice',
+                'url' => route('app.invoicing.index'),
+            ];
+        } else {
+            $smartTip = [
+                'text' => "Practice Health Score is {$kpis['health_score']}/100. All deadlines and invoices are on track.",
+                'cta' => 'View Reports',
+                'url' => route('app.reports.index'),
+            ];
+        }
+
+        return view('app.dashboard', compact(
+            'practice',
+            'user',
+            'months',
+            'kpis',
+            'cashflowMonths',
+            'maxCashflow',
+            'pendingActions',
+            'upcomingDeadlines',
+            'recentActivity',
+            'smartTip'
+        ));
     }
 
     public function updateCountdown(Request $request): RedirectResponse
